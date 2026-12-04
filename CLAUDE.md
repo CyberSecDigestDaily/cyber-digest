@@ -19,10 +19,10 @@
 ## Front end (site/)
 | File | Purpose |
 |------|---------|
-| `index.html` | App shell: header (brand, search, freshness, theme), sticky section nav, phone bottom bar + More sheet (hash routes: #today, #vulns, #cve/ID, #vendors, #vendor/NAME, #patch-tuesday/YYYY-MM, #trends, #news, #iocs/TAB, #watchlist, #saved, #brief, #settings) |
+| `index.html` | App shell: header (brand, search, freshness, theme), sticky section nav, phone bottom bar + More sheet (hash routes: #today, #vulns, #cve/ID, #vendors, #vendor/NAME, #patch-tuesday/YYYY-MM, #trends, #news, #iocs/TAB, #watchlist, #saved, #brief, #settings). Also ships the Today shell (hero, ops console, empty ticker bar) so the page paints before JS/data: see Performance rules |
 | `assets/app.js` | All behaviour: data load, scoring, views, drawer, command palette, exports |
 | `assets/app.css` | All styles, light + dark tokens at the top (live-site palette; band fills validated with the data-viz checker) |
-| `assets/theme.js` | Applies the saved theme before paint and adds `.mac` so shortcut hints show ⌘ K (no inline scripts: CSP is `script-src 'self'`) |
+| `assets/theme.js` | Before paint: applies the saved theme, adds `.mac` (⌘ K hints), adds `.nt` when the link opens a view other than Today (hides the Today shell until app.js renders) and sets `--cd-date` for the shell's date line (no inline scripts: CSP is `script-src 'self'`) |
 | `sw.js`, `manifest.webmanifest` | Installable app, network-first offline cache |
 | `_headers` | CSP and security headers |
 | `404.html` | Not-found page pointing into the dashboard |
@@ -30,6 +30,12 @@
 
 - Priority score weights live in `WEIGHTS` in `assets/app.js` and are mirrored in `W` in `intel.py` (RSS only). Keep them in step.
 - Live lookups (detail panel only): NVD, FIRST EPSS time series, raw.githubusercontent.com (PoC-in-GitHub). Adding another host means updating `connect-src` in `site/_headers`.
+
+## Performance rules (homepage was CLS 0.94 / mobile LCP 3.8 s before Dec 2026; now CLS ~0, LCP = first paint)
+- Today's hero is static HTML in `index.html`; `renderToday()` in `app.js` patches `.eyebrow`, `.lede`, `.urg`, `.console` and `#todayRest` in place with `patch()`. Never rebuild the hero with innerHTML on `#view`: new nodes restart LCP and moved nodes count as layout shift.
+- Keep the static shell in step with `viewToday()` / `opsConsole(null)` (same elements, same line counts). `.hero .lede` reserves 3 lines (4 on phones) for the situation summary; the ticker frame stays while loading; `.view` has `min-height:100vh` so the footer never jumps; `.bnav` and `.fresh` have fixed minimum sizes.
+- `index.html`, `404.html` and `sw.js` load `app.js`, `app.css` and `theme.js` with `?v=YYYYMMDD`: bump all of them (and `CACHE` in `sw.js`) whenever those files change, or browsers can mix a new page with cached old code for up to a day.
+- Check before shipping: Lighthouse mobile and desktop on `/`, CLS under 0.05 and LCP element = hero heading or lede.
 
 ## Secrets / variables (GitHub → Settings → Secrets and variables → Actions)
 - `NVD_API_KEY` (secret, recommended), `ABUSECH_AUTH_KEY` (secret, free at https://auth.abuse.ch/, enables ThreatFox/URLhaus/MalwareBazaar)

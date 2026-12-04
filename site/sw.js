@@ -1,7 +1,7 @@
 /* Cyber Digest service worker: network first, cached copy when offline.
    Network-first everywhere means a new deploy is picked up on the next load, never stuck behind the cache. */
-const CACHE = 'cd-v2';
-const SHELL = ['/', '/assets/app.css', '/assets/app.js', '/assets/theme.js', '/assets/fonts/isans-latin.woff2', '/assets/fonts/iserif-italic-latin.woff2', '/assets/fonts/jbmono-latin.woff2', '/favicon.svg', '/manifest.webmanifest'];
+const CACHE = 'cd-v3';
+const SHELL = ['/', '/assets/app.css?v=20261204', '/assets/app.js?v=20261204', '/assets/theme.js?v=20261204', '/assets/fonts/isans-latin.woff2', '/assets/fonts/iserif-italic-latin.woff2', '/assets/fonts/jbmono-latin.woff2', '/favicon.svg', '/manifest.webmanifest'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
