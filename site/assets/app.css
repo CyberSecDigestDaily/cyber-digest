@@ -86,6 +86,8 @@ svg.i{width:17px;height:17px;flex:none;fill:none;stroke:currentColor;stroke-widt
 .eyebrow{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;font:500 11.5px/1.35 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--ink-2)}
 .eyebrow i{width:8px;height:8px;background:var(--accent);flex:none}
 .dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 3px color-mix(in srgb,var(--ok) 22%,transparent);flex:none}
+@keyframes ping{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--ok) 55%,transparent)}70%,100%{box-shadow:0 0 0 7px color-mix(in srgb,var(--ok) 0%,transparent)}}
+.ch .live .dot:not(.bad),.tk-l .dot,.fresh .dot:not(.warn):not(.bad){animation:ping 2.6s cubic-bezier(.2,.6,.3,1) infinite}
 .dot.warn{background:var(--warn);box-shadow:0 0 0 3px color-mix(in srgb,var(--warn) 22%,transparent)}
 .dot.bad{background:var(--urgent-text);box-shadow:0 0 0 3px color-mix(in srgb,var(--urgent-text) 22%,transparent)}
 

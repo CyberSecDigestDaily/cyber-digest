@@ -1,6 +1,7 @@
-/* Runs before first paint: applies the saved theme (no flash of the wrong colours)
-   and marks Apple devices so shortcut hints read ⌘ K instead of Ctrl K. */
+/* Runs before first paint: sends www visitors to the bare domain, applies the saved theme
+   (no flash of the wrong colours) and marks Apple devices so shortcut hints read ⌘ K. */
 (function () {
+  if (location.hostname === 'www.cybersecdigestdaily.com') { location.replace('https://cybersecdigestdaily.com' + location.pathname + location.search + location.hash); return; }
   var d = document.documentElement;
   try {
     var t = JSON.parse(localStorage.getItem('cd.theme') || '"system"');
