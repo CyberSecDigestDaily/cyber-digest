@@ -1,27 +1,30 @@
-name: Daily Cyber Digest
+name: Update data
 
-# Single source of truth for the digest pipeline.
-# Replaces the former daily-cyber-digest.yml and daily-digest.yml, which ran on
-# overlapping crons and pushed to main without rebasing — causing divergence,
-# silent push failures, and ~3 weeks of stale digest.json. Delete those two files.
+# Builds site/data/ with intel.py and commits it; Cloudflare Pages deploys each commit.
+# Cadence: every 2 hours. Each update is one Pages build, and the free plan allows 500 builds
+# a month: 12 a day is about 372, which leaves room for code pushes. GitHub may delay or skip
+# scheduled runs at busy times, so the minute is off the hour and runs can also be triggered
+# by hand (workflow_dispatch) or by an external scheduler (repository_dispatch "refresh").
 
 on:
   schedule:
-    - cron: "0 */6 * * *"  # every 6h — refresh KEV/news; live CVE freshness is client-side. Keeps deploys under Cloudflare free quota.
+    - cron: "37 */2 * * *"
   workflow_dispatch:
+  repository_dispatch:
+    types: [refresh]
 
-# Never let two runs (e.g. a manual dispatch + the cron) race on the push.
+# Never let two runs race on the push.
 concurrency:
-  group: cyber-digest-pipeline
+  group: data-update
   cancel-in-progress: false
 
 permissions:
   contents: write
 
 jobs:
-  build:
+  update:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
 
     steps:
       - name: Checkout repo
@@ -37,39 +40,23 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
-      - name: Run digest pipeline
+      - name: Build dashboard data
         env:
-          NVD_API_KEY:        ${{ secrets.NVD_API_KEY }}
-          GMAIL_USER:         ${{ secrets.GMAIL_USER }}
-          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
-          EMAIL_TO:           ${{ secrets.EMAIL_TO }}
-          DISCORD_WEBHOOK:    ${{ secrets.DISCORD_WEBHOOK }}
-          # Manual dispatch always sends notifications; scheduled hourly runs only at 09:00 UTC.
-          SEND_DIGEST:        ${{ github.event_name == 'workflow_dispatch' && '1' || '' }}
-        run: python digest.py
+          NVD_API_KEY:      ${{ secrets.NVD_API_KEY }}
+          GITHUB_TOKEN:     ${{ secrets.GITHUB_TOKEN }}
+          ABUSECH_AUTH_KEY: ${{ secrets.ABUSECH_AUTH_KEY }}
+          SITE_URL:         ${{ vars.SITE_URL || 'https://cybersecdigestdaily.com' }}
+        run: python intel.py
 
-      - name: Commit and push outputs
+      - name: Commit and push
         run: |
           git config user.name  "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add digest.json site/digest.json site/kev.json site/feed.json
+          git add site/data site/feed.xml site/sitemap.xml site/robots.txt
           if git diff --staged --quiet; then
             echo "No changes to commit."
             exit 0
           fi
-          # NOTE: no [skip ci] — Cloudflare Pages skips those, so data would never deploy.
-          git commit -m "chore: digest $(date -u +%Y-%m-%dT%H:%M:%SZ)"
-          # Rebase onto any concurrent change before pushing to avoid divergence.
+          git commit -m "data: update $(date -u +%Y-%m-%dT%H:%MZ)"
           git pull --rebase --autostash origin main
           git push
-
-      - name: Alert Discord on failure
-        if: failure()
-        env:
-          DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
-        run: |
-          if [ -n "$DISCORD_WEBHOOK" ]; then
-            curl -sS -H "Content-Type: application/json" \
-              -d "{\"content\":\"🔴 **Cyber Digest pipeline FAILED** — run ${GITHUB_RUN_ID}. https://github.com/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}\"}" \
-              "$DISCORD_WEBHOOK" || true
-          fi
