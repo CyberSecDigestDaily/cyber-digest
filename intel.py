@@ -16,7 +16,7 @@ Environment (all optional):
   NVD_API_KEY       raises the NVD rate limit (50 requests / 30 s instead of 5)
   GITHUB_TOKEN      GitHub Advisory API (Actions provides this automatically)
   ABUSECH_AUTH_KEY  free key from https://auth.abuse.ch/ (ThreatFox, URLhaus, MalwareBazaar)
-  SITE_URL          public URL used in feed links (default https://cyber-digest.pages.dev)
+  SITE_URL          public URL used in feed links (default https://cybersecdigestdaily.com)
 """
 
 import csv, gzip, io, json, math, os, re, socket, subprocess, sys, tempfile, time
@@ -32,7 +32,7 @@ import feedparser
 NVD_API_KEY = os.environ.get("NVD_API_KEY", "").strip()
 GITHUB_TOKEN = os.environ.get("GITHUB_TOKEN", "").strip()
 ABUSECH_KEY = os.environ.get("ABUSECH_AUTH_KEY", "").strip()
-SITE_URL = os.environ.get("SITE_URL", "https://cyber-digest.pages.dev").rstrip("/")
+SITE_URL = os.environ.get("SITE_URL", "https://cybersecdigestdaily.com").rstrip("/")
 
 ROOT = Path(__file__).resolve().parent
 OUT = ROOT / "site" / "data"
@@ -742,7 +742,7 @@ def write_rss(rows, titles):
 
 
 def write_site_files():
-    """Keep sitemap.xml and the robots.txt sitemap line pointing at SITE_URL (set it when the custom domain goes live)."""
+    """Keep sitemap.xml and the robots.txt sitemap line pointing at SITE_URL (the custom domain by default)."""
     site = ROOT / "site"
     (site / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
                                       f"<url><loc>{SITE_URL}/</loc><changefreq>hourly</changefreq><priority>1.0</priority></url>"

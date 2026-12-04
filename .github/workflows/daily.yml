@@ -45,7 +45,7 @@ jobs:
           NVD_API_KEY:      ${{ secrets.NVD_API_KEY }}
           GITHUB_TOKEN:     ${{ secrets.GITHUB_TOKEN }}
           ABUSECH_AUTH_KEY: ${{ secrets.ABUSECH_AUTH_KEY }}
-          SITE_URL:         ${{ vars.SITE_URL || 'https://cyber-digest.pages.dev' }}
+          SITE_URL:         ${{ vars.SITE_URL || 'https://cybersecdigestdaily.com' }}
         run: python intel.py
 
       - name: Commit and push

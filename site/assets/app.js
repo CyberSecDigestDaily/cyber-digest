@@ -477,8 +477,17 @@ const IC = {
   refresh: '<path d="M20 11a8 8 0 0 0-14.5-4.5M4 13a8 8 0 0 0 14.5 4.5"/><path d="M20 4v7h-7M4 20v-7h7"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
-  arrowR: '<path d="M5 12h14M13 6l6 6-6 6"/>'
+  arrowR: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+  more: '<rect x="4" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6"/>',
+  rss: '<path d="M5 5a14 14 0 0 1 14 14M5 11a8 8 0 0 1 8 8"/><circle cx="6" cy="18" r="1.4" fill="currentColor" stroke="none"/>'
 };
+const MARK = '<svg class="brand-mark" viewBox="0 0 28 28" aria-hidden="true"><path d="M3 9 14 3l11 6"/><path d="M3 14l11-6 11 6" opacity=".7"/><path d="M3 19l11-6 11 6" opacity=".45"/><circle cx="14" cy="23" r="1.8"/></svg>';
+// Apple keyboards say ⌘, everyone else Ctrl (theme.js sets the class before first paint)
+const IS_MAC = document.documentElement.classList.contains('mac');
+const MOD = IS_MAC ? '⌘' : 'Ctrl';
+const hhmm = ts => new Date(ts).toISOString().slice(11, 16);
+// "17:24 UTC" today, "3 Dec, 17:24 UTC" for anything older
+const stamp = ts => (ts < todayStart() ? fmtDate(ts) + ', ' : '') + hhmm(ts) + ' UTC';
 const icon = (n, cls) => `<svg class="i${cls ? ' ' + cls : ''}" viewBox="0 0 24 24" aria-hidden="true">${IC[n] || ''}</svg>`;
 
 /* ───────────── small components ───────────── */
@@ -555,6 +564,22 @@ function miniRow(v, right) {
   return `<div class="mrow b-${v.band}" data-act="open" data-id="${esc(v.id)}">
 ${scoreBadge(v)}<span class="m-main"><span class="l1"><button type="button" class="cid" data-act="open" data-id="${esc(v.id)}">${esc(v.id)}</button>${v.kev ? '<span class="tag kev">KEV</span>' : ''}</span><span class="l2">${esc(v.title)}</span></span>
 <span class="m-r">${right != null ? right : strip(v)}</span></div>`;
+}
+// Today's work queue: one roomy row per item, evidence on the right
+function queueRow(v) {
+  const k = 'cve:' + v.id, sv = !!P.saved[k], unread = !P.read[k], t0 = todayStart();
+  let due = '';
+  if (v.kev && v.dueTs && v.dueTs >= t0 - 30 * DAY && v.dueTs <= t0 + 14 * DAY) {
+    const d = Math.round((v.dueTs - t0) / DAY);
+    due = `<span class="due ${d < 0 ? 'over' : d <= 3 ? 'soon' : ''}" title="${esc(dueText(v))}">${d < 0 ? -d + 'd overdue' : d === 0 ? 'due today' : 'due ' + relDay(v.dueTs)}</span>`;
+  }
+  const w = v.watch.length ? `<span class="tag w" title="${esc('Matches your stack: ' + v.watch.join(', '))}">Your stack</span>` : '';
+  return `<div class="qrow b-${v.band}${unread ? ' unread' : ''}" data-act="open" data-id="${esc(v.id)}" tabindex="-1">
+<span class="q-s">${scoreBadge(v)}</span>
+<span class="q-m"><span class="l1"><button type="button" class="cid" data-act="open" data-id="${esc(v.id)}">${esc(v.id)}</button>${v.kev ? '<span class="tag kev" title="In CISA KEV">KEV</span>' : ''}${due}${w}</span><span class="l2">${esc(v.title)}</span><span class="l3">${vendorLine(v)}</span></span>
+<span class="q-e">${strip(v)}</span>
+<button type="button" class="ib save${sv ? ' on' : ''}" data-act="save" data-key="${esc(k)}" aria-pressed="${sv}" aria-label="${sv ? 'Remove from saved' : 'Save'} ${esc(v.id)}" title="${sv ? 'Saved' : 'Save'}">${icon('bookmark')}</button>
+</div>`;
 }
 function newsRow(n, compact) {
   const k = 'news:' + n.u, sv = !!P.saved[k], read = !!P.read[k];
@@ -761,6 +786,24 @@ const VIEWS = {
   settings: ['Settings and sources', viewSettings]
 };
 let cur = 'today', param = '';
+// Page headings: what the view is for, in one line
+const PAGES = {
+  vulns: ['Triage', 'Vulnerabilities', () => `Every CVE in the snapshot${S.vulns.length ? ', ' + num(S.vulns.length) + ' of them' : ''}, ranked 0 to 100 from exploitation, exploit code, EPSS and exposure. Filter, sort, export or share exactly this view.`],
+  'patch-tuesday': ['Triage', 'Patch Tuesday', 'Microsoft\'s monthly releases from the MSRC API, ranked with the same evidence as everything else, so the zero-days surface first.'],
+  vendors: ['Context', 'Vendors', 'Who ships the most exploited bugs, how recently, and what is new from each of them.'],
+  trends: ['Context', 'Trends', 'How exploitation has moved over time: vendors, weaknesses, severity and how fast CVEs reach the KEV list.'],
+  news: ['Context', 'News', () => { const n = S.sources.news && S.sources.news.feeds ? Object.keys(S.sources.news.feeds).length : 0; return `Headlines from ${n ? num(n) : 'dozens of'} security news, research and advisory feeds, linked to the CVEs they mention.`; }],
+  iocs: ['Context', 'Indicators', 'Botnet command servers, malware URLs and samples from abuse.ch, ready to copy as a blocklist.'],
+  watchlist: ['Yours', 'Watchlist', 'The vendors and products you run. Anything that matches ranks higher everywhere and shows first on Today.'],
+  saved: ['Yours', 'Saved', 'Vulnerabilities and headlines you bookmarked on this device.'],
+  brief: ['Yours', 'Daily brief', 'A two-page summary for the morning stand-up: print it, save it as a PDF, or paste it into Teams or Slack.'],
+  settings: ['Settings', 'Settings and sources', 'Appearance, scoring weights, your data on this device and the health of every source.']
+};
+function pageHeadHTML() {
+  const p = PAGES[cur];
+  if (!p) return '';
+  return `<header class="page-h"><p class="eyebrow"><i></i>${p[0]}</p><h1>${p[1]}</h1><p class="page-d">${typeof p[2] === 'function' ? p[2]() : p[2]}</p></header>`;
+}
 
 function stateBlock() {
   if (S.error && !S.vulns.length) return `<div class="err"><p><b>The data could not be loaded:</b> ${esc(S.error)}.</p><button type="button" class="btn" data-act="refresh">${icon('refresh')}Try again</button></div>`;
@@ -783,15 +826,18 @@ function viewToday() {
   const kev7 = S.vulns.filter(v => v.kev && v.kaTs >= t0 - 6 * DAY);
   const kevPrev = S.vulns.filter(v => v.kev && v.kaTs >= t0 - 13 * DAY && v.kaTs < t0 - 6 * DAY).length;
   const act30 = S.vulns.filter(v => v.score >= 80 && v.ts >= d30);
+  const act7 = act30.filter(v => v.ts >= d7);
   const dueSoon = S.vulns.filter(v => v.kev && v.dueTs >= t0 && v.dueTs <= t0 + 14 * DAY).sort((a, b) => a.dueTs - b.dueTs || byScore(a, b));
+  const due7 = dueSoon.filter(v => v.dueTs <= t0 + 7 * DAY);
   const overdue = S.vulns.filter(v => v.kev && v.dueTs < t0 && v.dueTs >= t0 - 30 * DAY);
   const new7 = S.vulns.filter(v => v.pubTs >= d7);
   const expl7 = new7.filter(v => v.poc || v.weap);
   const rising = S.vulns.filter(v => v.rising).sort((a, b) => b.edelta - a.edelta || byScore(a, b));
   const nvdTotal = (S.meta.nvd && S.meta.nvd.total) || new7.length;
-
-  // the plain-language situation line
+  const stale = S.generated && now - S.generated > 8 * HOUR;
   const d = new Date();
+
+  // the situation, in one or two plain sentences
   const lines = [];
   if (S.prevVisit && !S.firstVisit) {
     const newKev = S.vulns.filter(v => v.kev && v.kaTs >= t0 - 30 * DAY && !S.seenKev.has(v.id));
@@ -805,69 +851,99 @@ function viewToday() {
   }
   const ptNext = nextPatchTuesday(), ptIdx = S.pt.index && S.pt.index.releases && S.pt.index.releases[0];
   const ptDays = Math.round((ptNext - t0) / DAY);
-  if (ptIdx && Date.now() - parseDate(ptIdx.date) < 8 * DAY && ptIdx.exploited) lines.push(`Microsoft's ${MONTHS[+ptIdx.month.slice(5) - 1]} release fixed <a href="#patch-tuesday/${ptIdx.month}">${plural(ptIdx.exploited, 'exploited zero-day')}</a>.`);
+  const zeroDay = ptIdx && now - parseDate(ptIdx.date) < 8 * DAY && ptIdx.exploited;
+  if (zeroDay) lines.push(`Microsoft's ${MONTHS[+ptIdx.month.slice(5) - 1]} release fixed <a href="#patch-tuesday/${ptIdx.month}">${plural(ptIdx.exploited, 'exploited zero-day')}</a>.`);
   else if (ptDays <= 7) lines.push(`Patch Tuesday is ${ptDays === 0 ? 'today' : ptDays === 1 ? 'tomorrow' : 'in ' + ptDays + ' days'}.`);
   if (overdue.length) lines.push(`<a href="${vulnsLink({ due: true, sort: 'due', dir: 'asc' })}">${plural(overdue.length, 'KEV deadline')}</a> passed in the last 30 days.`);
-  const situation = `<section class="situation"><p class="date">${DAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}</p><p class="lead">${lines.join(' ')}</p></section>`;
 
-  const metric = (href, label, value, sub) => `<a class="metric" href="${href}"><span class="m-l">${label}</span><span class="m-v">${value}</span><span class="m-s">${sub || ''}</span></a>`;
-  const delta = kev7.length - kevPrev;
-  const metrics = `<div class="metrics">
-${metric(vulnsLink({ prio: '80', range: '30' }), 'Act now, 30 days', num(act30.length), 'score 80 or more')}
-${metric(vulnsLink({ kev: true, range: '7', sort: 'date' }), 'Added to KEV, 7 days', num(kev7.length), delta === 0 ? 'same as the week before' : (delta > 0 ? delta + ' more' : -delta + ' fewer') + ' than the week before')}
-${metric(vulnsLink({ due: true, sort: 'due', dir: 'asc' }), 'KEV deadlines, 14 days', num(dueSoon.length), overdue.length ? overdue.length + ' passed in the last 30 days' : 'none overdue')}
-${metric(vulnsLink({ src: 'new' }), 'New CVEs, 7 days', num(nvdTotal), new7.filter(v => v.sv === 'C').length + ' rated critical')}
-${metric(vulnsLink({ src: 'new', poc: true }), 'Exploit code, new CVEs', num(expl7.length), 'public exploit already out')}
-${metric(vulnsLink({ rising: true, sort: 'rise' }), 'EPSS rising', num(rising.length), 'up 10+ points in 7 days')}
-</div>`;
+  // threat level: set by this week's evidence, explained beside it
+  const kev48 = S.vulns.filter(v => v.kev && v.kaTs >= t0 - DAY).length;
+  const lvl = act7.length >= 3 || zeroDay || kev48 >= 3 ? ['high', 'High'] : act30.length || kev7.length >= 3 || overdue.length ? ['elev', 'Elevated'] : kev7.length || rising.length ? ['guard', 'Guarded'] : ['calm', 'Steady'];
+  const why = [act30.length ? `${plural(act30.length, 'item')} at Act now in the last 30 days${act7.length ? ', ' + num(act7.length) + ' this week' : ''}.` : 'Nothing at Act now in the last 30 days.'];
+  if (due7.length) why.push(`${plural(due7.length, 'KEV deadline')} in the next 7 days.`);
 
-  // the queue: what to work on, ranked
-  // new or newly urgent: recent, deadline near, or a real EPSS jump (not an old KEV entry moving from 87% to 99%)
+  const hero = `<section class="hero">
+<div>
+<p class="eyebrow"><i></i>Daily threat intelligence<span aria-hidden="true">·</span>${DAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}${S.generated ? `<span aria-hidden="true">·</span>Updated ${stamp(S.generated)}` : ''}</p>
+<h1 class="display">Threat intelligence,<br><em>without the noise.</em></h1>
+<p class="lede">${lines.join(' ')}</p>
+<p class="urg"><b class="lvl l-${lvl[0]}" title="Threat level: set by Act-now items this week, new CISA KEV additions, exploited zero-days and missed deadlines">${lvl[1]}</b><span>${why.join(' ')}</span></p>
+<div class="cta"><button type="button" class="btn primary lg" data-act="scrollQueue">Open today's work queue${icon('arrowR')}</button><a class="btn lg" href="#brief">Daily brief</a></div>
+</div>
+${opsConsole({ act30, kev7, kevPrev, dueSoon, overdue, nvdTotal, new7, expl7, rising, stale })}
+</section>`;
+
+  // the queue: new or newly urgent, ranked (recent, deadline near, or a real EPSS jump)
   const queue = S.vulns.filter(v => v.score >= 60 && (v.ts >= now - 60 * DAY || v.dueNear || (v.rising && (v.e7 == null || v.e7 < 0.5)))).sort(byScore);
-  const qBody = queue.length ? queue.slice(0, 14).map(v => miniRow(v)).join('') : empty('Nothing scores 60 or more right now. Lower the bar in Vulnerabilities, or add your stack to the watchlist.');
-  const qPanel = panel('Work queue', `<span class="ph-r"><span class="faint">${num(queue.length)} at Prioritise or above</span>${more(vulnsLink({ prio: '60', range: '90' }), 'Open the full list')}</span>`, `<div class="queue">${qBody}</div>`, 'wide');
+  const qKey = `<div class="qkey"><span>Evidence:</span>${SIGNALS.map(s => `<span><b>${esc(s.k)}</b> ${esc(s.name)}</span>`).join('')}<button type="button" data-act="howScore">How scoring works</button></div>`;
+  const qBody = queue.length ? queue.slice(0, 10).map(queueRow).join('') + qKey : empty('Nothing scores 60 or more right now. Lower the bar in Vulnerabilities, or add your stack to the watchlist.');
+  const qSec = `<section class="sec" id="queue" aria-labelledby="qTitle">
+<div class="sh"><div><p class="eyebrow">Work queue<span aria-hidden="true">·</span>ranked 0 to 100</p><h2 class="display2" id="qTitle">What to fix <em>first.</em></h2></div>${more(vulnsLink({ prio: '60', range: '90' }), `All ${num(queue.length)} at Prioritise or above`)}</div>
+<div class="card queue">${qBody}</div></section>`;
 
-  // KEV additions per day, last 30 days
+  // latest exploited, with the last 30 days of additions above the list
   const days = [];
   for (let i = 29; i >= 0; i--) { const ts = t0 - i * DAY; days.push({ key: iso(ts), label: fmtDate(ts), short: fmtDate(ts), n: 0 }); }
   const di = Object.fromEntries(days.map((x, i) => [x.key, i]));
   for (const v of S.vulns) if (v.kev && di[v.ka] != null) days[di[v.ka]].n++;
   days.forEach(x => { x.tip = x.label + ': ' + plural(x.n, 'addition'); });
-  const kevChart = panel('Added to CISA KEV, last 30 days', '<span class="faint">Select a day to see its entries</span>', columns(days, { act: 'kevDay', label: 'Known-exploited additions per day, last 30 days', h: 110 }), 'wide');
+  const latest = S.vulns.filter(v => v.kev).sort((a, b) => b.kaTs - a.kaTs || byScore(a, b)).slice(0, 5);
+  const lPanel = panel('Latest exploited · CISA KEV', more(vulnsLink({ kev: true, sort: 'date' }), 'All'),
+    `<div class="mini-chart">${columns(days, { act: 'kevDay', label: 'Known-exploited additions per day, last 30 days', h: 52 })}</div>` + latest.map(v => miniRow(v, fmtDate(v.kaTs))).join(''));
 
-  // deadlines rail with a 14-day timeline
+  // deadlines with a 14-day timeline
   const tl = [];
   for (let i = 0; i < 15; i++) tl.push({ ts: t0 + i * DAY, n: 0 });
   dueSoon.forEach(v => { const i = Math.round((v.dueTs - t0) / DAY); if (tl[i]) tl[i].n++; });
   const tlMax = Math.max(1, ...tl.map(x => x.n));
-  const timeline = `<div class="tl" role="img" aria-label="${esc('KEV deadlines over the next 14 days: ' + tl.filter(x => x.n).map(x => fmtDate(x.ts) + ' ' + x.n).join(', '))}">
+  const timeline = `<div class="tl" role="img" aria-label="${esc('KEV deadlines over the next 14 days: ' + (tl.filter(x => x.n).map(x => fmtDate(x.ts) + ' ' + x.n).join(', ') || 'none'))}">
 <div class="tl-over${overdue.length ? ' on' : ''}" title="${overdue.length} passed in the last 30 days"><b>${overdue.length}</b><span>overdue</span></div>
 <div class="tl-days">${tl.map((x, i) => `<span class="tl-d${x.n ? ' on' : ''}${new Date(x.ts).getUTCDay() % 6 === 0 ? ' we' : ''}" data-tip="${esc(fmtDate(x.ts) + ': ' + plural(x.n, 'deadline'))}"><i style="height:${x.n ? 18 + x.n / tlMax * 82 : 6}%"></i>${i % 7 === 0 ? `<em${i === 14 ? ' class="end"' : ''}>${i === 0 ? 'Today' : fmtDate(x.ts)}</em>` : ''}</span>`).join('')}</div></div>`;
   const dueList = dueSoon.slice(0, 5).map(v => miniRow(v, `<span class="due ${v.dueTs - t0 <= 3 * DAY ? 'soon' : ''}">${relDay(v.dueTs)}</span>`)).join('');
-  const dPanel = panel('KEV deadlines', more(vulnsLink({ due: true, sort: 'due', dir: 'asc' })), timeline + (dueList || empty('No CISA deadlines in the next 14 days.')));
+  const dPanel = panel('KEV deadlines · 14 days', more(vulnsLink({ due: true, sort: 'due', dir: 'asc' }), 'All'), timeline + (dueList || empty('No CISA deadlines in the next 14 days.')));
 
-  // Patch Tuesday card
+  const rPanel = panel('EPSS movers · 7 days', more(vulnsLink({ rising: true, sort: 'rise' }), 'All'),
+    rising.length ? rising.slice(0, 5).map(v => miniRow(v, `<span class="rise">▲ ${Math.round(v.edelta * 100)} pts<small>now ${pct(v.e)}</small></span>`)).join('') : empty('No EPSS score rose 10 points this week.'));
+
   let ptBody;
   if (ptIdx) {
     ptBody = `<div class="ptcard"><p class="pt-next">Next release <b>${fmtDate(ptNext, true)}</b>, ${ptDays === 0 ? 'today' : relDay(ptNext)}.</p>
 <a class="pt-last" href="#patch-tuesday/${ptIdx.month}"><span class="pt-name">${esc(MONTHS[+ptIdx.month.slice(5) - 1])} release</span>
-<span class="pt-figs"><span><b>${num(ptIdx.total)}</b> CVEs</span><span><b>${num(ptIdx.critical)}</b> critical</span><span class="${ptIdx.exploited ? 'hot' : ''}"><b>${num(ptIdx.exploited)}</b> exploited</span><span><b>${num(ptIdx.disclosed)}</b> disclosed</span></span></a></div>`;
+<span class="pt-figs"><span><b>${num(ptIdx.total)}</b> CVEs</span><span><b>${num(ptIdx.critical)}</b> critical</span><span class="${ptIdx.exploited ? 'hot' : ''}"><b>${num(ptIdx.exploited)}</b> exploited zero-day${ptIdx.exploited === 1 ? '' : 's'}</span><span><b>${num(ptIdx.disclosed)}</b> disclosed</span></span></a></div>`;
   } else ptBody = S.pt.index && S.pt.index.error ? empty('Patch Tuesday data is unavailable: ' + esc(S.pt.index.error) + '.') : loadingBlock(2);
-  const ptPanel = panel('Patch Tuesday', more('#patch-tuesday', 'Releases'), ptBody);
+  const ptPanel = panel('Patch Tuesday · MSRC', more('#patch-tuesday', 'Releases'), ptBody);
 
-  // your stack
-  const w = activeWatch();
-  const wl = w.length ? S.vulns.filter(v => v.watch.length && v.ts >= now - 30 * DAY).sort(byScore) : [];
-  const wBody = !w.length ? `<div class="empty"><p>Add the vendors and products you run to see what affects you first.</p><div class="chips">${['Microsoft', 'Fortinet', 'Cisco', 'Ivanti', 'Citrix', 'Palo Alto'].map(t => `<button type="button" class="chip add" data-act="watchAdd" data-term="${t}">${icon('plus')}${t}</button>`).join('')}</div></div>`
-    : wl.length ? wl.slice(0, 5).map(v => miniRow(v)).join('') : empty('Nothing on your watchlist in the last 30 days.');
-  const wPanel = panel(S.stack ? 'Shared stack' : 'Your stack', w.length ? more(vulnsLink({ watch: true, range: '30' })) : more('#watchlist', 'Set up'), wBody);
-
-  const rBody = rising.length ? rising.slice(0, 5).map(v => miniRow(v, `<span class="rise">▲ ${Math.round(v.edelta * 100)} pts<small>now ${pct(v.e)}</small></span>`)).join('') : empty('No EPSS score rose 10 points this week.');
-  const rPanel = panel('EPSS movers', more(vulnsLink({ rising: true, sort: 'rise' })), rBody);
   const news = S.news.filter(n => !P.hiddenSources.includes(n.s)).slice(0, 6);
-  const nPanel = panel('Headlines', more('#news'), news.length ? `<div class="nlist">${news.map(n => newsRow(n, true)).join('')}</div>` : empty('No headlines in the last few days.'));
+  const nSrc = new Set(S.news.map(n => n.s)).size;
+  const nPanel = panel(`Headlines · ${num(nSrc)} sources`, more('#news', 'All news'), news.length ? `<div class="nlist">${news.map(n => newsRow(n, true)).join('')}</div>` : empty('No headlines in the last few days.'));
 
-  return situation + metrics + `<div class="today"><div class="t-main">${qPanel}${kevChart}</div><div class="t-side">${dPanel}${ptPanel}${wPanel}${rPanel}${nPanel}</div></div>`;
+  const intel = `<section class="sec" aria-labelledby="iTitle">
+<div class="sh"><div><p class="eyebrow">Live intel<span aria-hidden="true">·</span>multi-source</p><h2 class="display2" id="iTitle">Signal from every <em>layer.</em></h2></div></div>
+<div class="grid3">${lPanel}${dPanel}${rPanel}</div>
+<div class="grid2b">${ptPanel}${nPanel}</div></section>`;
+  return hero + qSec + intel;
+}
+// The ops console beside the headline: six numbers that each open their list, and your stack.
+function opsConsole(o) {
+  const delta = o.kev7.length - o.kevPrev;
+  const m = (href, k, v, sub, hot) => `<a class="m" href="${href}"><span class="mk">${k}</span><span class="mv${hot ? ' hot' : ''}">${v}</span><span class="md">${sub}</span></a>`;
+  const w = activeWatch();
+  const count = t => S.vulns.filter(v => v.watch.includes(t)).length;
+  const sugg = ['Microsoft', 'Fortinet', 'Cisco', 'Ivanti', 'Citrix', 'Palo Alto Networks', 'VMware'].filter(p => !w.some(t => t.toLowerCase() === p.toLowerCase())).slice(0, w.length ? 3 : 5);
+  const chips = w.map(t => `<a class="chip on mono" href="${vulnsLink({ q: t })}" title="${esc('Everything matching ' + t)}">${esc(t)} <span class="faint">${num(count(t))}</span></a>`).join('')
+    + (S.stack ? '' : sugg.map(t => `<button type="button" class="chip add mono" data-act="watchAdd" data-term="${esc(t)}" aria-label="${esc('Add ' + t + ' to your watchlist')}">${icon('plus')}${esc(t)}</button>`).join(''));
+  return `<aside class="console" aria-label="Threat operations summary">
+<div class="ch"><span>Threat ops</span><span class="live${o.stale ? ' stale' : ''}"><i class="dot${o.stale ? ' bad' : ''}"></i>${o.stale ? 'Delayed' : 'Live'}${S.generated ? ', ' + stamp(S.generated) : ''}</span></div>
+<div class="mgrid">
+${m(vulnsLink({ prio: '80', range: '30' }), 'Act now · 30d', num(o.act30.length), 'score 80 or more', o.act30.length > 0)}
+${m(vulnsLink({ kev: true, range: '7', sort: 'date' }), 'KEV added · 7d', num(o.kev7.length), delta === 0 ? 'same as last week' : (delta > 0 ? '+' + delta : delta) + ' on last week')}
+${m(vulnsLink({ due: true, sort: 'due', dir: 'asc' }), 'KEV due · 14d', num(o.dueSoon.length), o.overdue.length ? num(o.overdue.length) + ' overdue' : 'none overdue')}
+${m(vulnsLink({ src: 'new' }), 'New CVEs · 7d', num(o.nvdTotal), o.new7.filter(v => v.sv === 'C').length + ' rated critical')}
+${m(vulnsLink({ src: 'new', poc: true }), 'Exploit code', num(o.expl7.length), 'new CVEs, public PoC')}
+${m(vulnsLink({ rising: true, sort: 'rise' }), 'EPSS rising', num(o.rising.length), '+10 pts in 7 days')}
+</div>
+<div class="sub"><div class="subh"><span>${S.stack ? 'Shared stack' : 'Your stack'}</span><a href="#watchlist">${w.length ? 'Edit' : 'Set up'}</a></div>${w.length ? '' : '<p>Add what you run and it ranks first everywhere.</p>'}<div class="chips">${chips}</div></div>
+</aside>`;
 }
 
 /* Vulnerabilities */
@@ -1015,7 +1091,7 @@ ${v.nv ? `<dt>NVD status</dt><dd>${esc(NV_STATUS[v.nv] || v.nv)}</dd>` : live.st
 <button type="button" class="ib${sv ? ' on' : ''}" data-act="save" data-key="${esc(k)}" aria-pressed="${sv}" aria-label="${sv ? 'Remove from saved' : 'Save'}" title="${sv ? 'Saved' : 'Save'}">${icon('bookmark')}</button>
 <button type="button" class="ib" data-act="copyLink" data-id="${esc(id)}" aria-label="Copy a link to this vulnerability" title="Copy link">${icon('link')}</button>
 ${page ? '' : `<a class="ib" href="#cve/${esc(id)}" aria-label="Open as a page" title="Open as a page">${icon('ext')}</a><button type="button" class="ib" data-act="closeDrawer" aria-label="Close" title="Close (Esc)">${icon('x')}</button>`}</div>
-<h2 id="${page ? 'pageTitle' : 'dwTitle'}">${esc(v.title)}</h2>
+<${page ? 'h1' : 'h2'} id="${page ? 'pageTitle' : 'dwTitle'}">${esc(v.title)}</${page ? 'h1' : 'h2'}>
 <p class="dt-sub">${vendorLine(v)}</p>
 <p class="dt-dates">${v.pub ? `Published ${fmtDate(v.pubTs, true)}` : ''}${v.kev ? `${v.pub ? '. ' : ''}Added to CISA KEV ${fmtDate(v.kaTs, true)}` : ''}</p>
 ${v.v ? `<button type="button" class="btn sm ghost" data-act="watchToggle" data-term="${esc(v.v)}" aria-pressed="${watching}">${watching ? icon('check') + 'On your watchlist' : icon('plus') + 'Watch ' + esc(v.v)}</button>` : ''}
@@ -1107,7 +1183,7 @@ function viewVendor() {
   const prods = topCounts(kev.length ? kev : g.items, v => [v.p], 10).map(([p, n]) => ({ key: p, label: p, n }));
   const cw = topCounts(g.items, v => v.cwe, 8).map(([c, n]) => ({ key: c, label: cweName(c) || c, sub: c, n }));
   const ment = S.news.filter(n => matchTerm(n.hay, g.name.toLowerCase())).slice(0, 6);
-  return back + `<div class="vhead"><h2 class="vtitle">${esc(g.name)}</h2><button type="button" class="btn${watching ? '' : ' primary'}" data-act="watchToggle" data-term="${esc(g.name)}" aria-pressed="${watching}">${watching ? icon('check') + 'Watching' : icon('plus') + 'Add to watchlist'}</button></div>
+  return back + `<div class="vhead"><h1 class="vtitle">${esc(g.name)}</h1><button type="button" class="btn${watching ? '' : ' primary'}" data-act="watchToggle" data-term="${esc(g.name)}" aria-pressed="${watching}">${watching ? icon('check') + 'Watching' : icon('plus') + 'Add to watchlist'}</button></div>
 <div class="metrics">${m(vulnsLink({ vendor: g.name, kev: true, sort: 'date' }), 'Known exploited', num(s.kev), num(s.y1) + ' in the last 12 months')}${m(vulnsLink({ vendor: g.name, prio: '80' }), 'Act now', num(s.act), 'score 80 or more')}${m(vulnsLink({ vendor: g.name, ransom: true }), 'Ransomware-linked', num(s.rw), 'per CISA')}${m(vulnsLink({ vendor: g.name, src: 'new' }), 'New CVEs, 7 days', num(s.new7), 'published to NVD')}${m(vulnsLink({ vendor: g.name, edge: true }), 'Perimeter', num(s.edge), 'internet-facing products')}</div>
 <div class="grid2">${kev.length ? panel('Added to KEV per month', '', monthCols(kev, 'vMonth', '|' + g.name), 'wide') : ''}
 ${prods.length ? panel(kev.length ? 'Most exploited products' : 'Products', '', hbars(prods, { act: 'vProd' })) : ''}${cw.length ? panel('Weaknesses', '', hbars(cw, { act: 'vCwe' })) : ''}</div>
@@ -1131,7 +1207,7 @@ function viewPT() {
   const head = `<div class="toolbar"><label class="muted" for="ptSel">Release</label><select id="ptSel" data-act="ptSel">${idx.releases.map(x => opt(x.month, label(x.month) + ' (' + fmtDate(parseDate(x.date)) + ')', sel)).join('')}</select>
 <span class="faint">Next release ${fmtDate(ptNext, true)}, ${relDay(ptNext)}. Official data from the Microsoft Security Response Center.</span></div>`;
   const m = (k, l, val, sub) => `<button type="button" class="metric" data-act="ptFlag" data-k="${k}"><span class="m-l">${l}</span><span class="m-v">${val}</span><span class="m-s">${sub || ''}</span></button>`;
-  const metrics = `<div class="metrics">${m('', 'CVEs on release day', num(r.total), r.oob ? num(r.oob) + ' more during the month' : 'none out of band')}${m('crit', 'Critical', num(r.critical), 'Microsoft severity')}${m('expl', 'Exploited zero-days', num(r.exploited), 'exploited before the fix')}${m('disc', 'Publicly disclosed', num(r.disclosed), 'details known before the fix')}${m('likely', 'Exploitation more likely', num(r.likely), "Microsoft's assessment")}${m('rce', 'Remote code execution', num(r.rce), 'impact type')}</div>`;
+  const metrics = `<div class="metrics">${m('', 'CVEs on release day', num(r.total), r.oob ? num(r.oob) + ' more during the month' : 'none out of band')}${m('crit', 'Critical', num(r.critical), 'Microsoft severity')}${m('expl', 'Exploited zero-days', num(r.exploited), 'exploited before the fix')}${m('disc', 'Publicly disclosed', num(r.disclosed), 'known before the fix')}${m('likely', 'Exploitation more likely', num(r.likely), "Microsoft's assessment")}${m('rce', 'Remote code execution', num(r.rce), 'impact type')}</div>`;
   if (!rows) return head + metrics + loadingBlock(6);
   if (rows.error) return head + metrics + `<div class="err"><p>This release could not be loaded: ${esc(rows.error)}.</p></div>`;
   const recs = rows.map(o => ({ o, v: ptRecord(o, sel) }));
@@ -1271,20 +1347,30 @@ function briefData() {
   const now = Date.now(), t0 = todayStart();
   const kevNew = S.vulns.filter(v => v.kev && v.kaTs >= t0 - 2 * DAY).sort(byScore);
   const top = S.vulns.filter(v => v.ts >= now - 7 * DAY && v.score >= 60).sort(byScore).slice(0, 10);
-  const due = S.vulns.filter(v => v.kev && v.dueTs >= t0 - 7 * DAY && v.dueTs <= t0 + 7 * DAY).sort((a, b) => a.dueTs - b.dueTs).slice(0, 10);
-  const rising = S.vulns.filter(v => v.rising).sort((a, b) => b.edelta - a.edelta).slice(0, 6);
+  // upcoming deadlines first, then the ones that just passed, so a long overdue list never hides what is next
+  const dueUp = S.vulns.filter(v => v.kev && v.dueTs >= t0 && v.dueTs <= t0 + 7 * DAY).sort((a, b) => a.dueTs - b.dueTs || byScore(a, b));
+  const duePast = S.vulns.filter(v => v.kev && v.dueTs >= t0 - 7 * DAY && v.dueTs < t0).sort((a, b) => b.dueTs - a.dueTs || byScore(a, b));
+  const due = [...dueUp, ...duePast].slice(0, 8);
+  const rising = S.vulns.filter(v => v.rising).sort((a, b) => b.edelta - a.edelta).slice(0, 5);
   const stack = activeWatch().length ? S.vulns.filter(v => v.watch.length && v.ts >= now - 7 * DAY).sort(byScore).slice(0, 8) : [];
-  const news = S.news.filter(n => n.ts >= now - 1.5 * DAY && !P.hiddenSources.includes(n.s)).slice(0, 10);
+  const news = S.news.filter(n => n.ts >= now - 1.5 * DAY && !P.hiddenSources.includes(n.s)).slice(0, 6);
   const pt = S.pt.index && S.pt.index.releases && S.pt.index.releases[0];
-  return { now, kevNew, top, due, rising, stack, news, pt, ptNext: nextPatchTuesday() };
+  const figs = {
+    act7: S.vulns.filter(v => v.score >= 80 && v.ts >= now - 7 * DAY).length,
+    kev7: S.vulns.filter(v => v.kev && v.kaTs >= t0 - 6 * DAY).length,
+    due7: S.vulns.filter(v => v.kev && v.dueTs >= t0 && v.dueTs <= t0 + 7 * DAY).length,
+    new7: (S.meta && S.meta.nvd && S.meta.nvd.total) || S.vulns.filter(v => v.pubTs >= now - 7 * DAY).length
+  };
+  return { now, kevNew, top, due, dueUp, duePast, rising, stack, news, pt, ptNext: nextPatchTuesday(), figs };
 }
 function briefSummary(B) {
   const s = [];
   s.push(B.kevNew.length ? `CISA added ${plural(B.kevNew.length, 'vulnerability', 'vulnerabilities')} to the known-exploited list in the last 48 hours${B.kevNew.length > 1 ? ', led by ' : ': '}${B.kevNew[0].id} (${B.kevNew[0].v || 'unknown vendor'}).` : 'No new additions to the CISA known-exploited list in the last 48 hours.');
   const act = B.top.filter(v => v.score >= 80).length;
   s.push(act ? `${plural(act, 'item')} from the last 7 days ${act === 1 ? 'scores' : 'score'} Act now.` : 'Nothing from the last 7 days scores Act now.');
-  const over = B.due.filter(v => v.dueTs < todayStart()).length;
-  if (B.due.length) s.push(`${plural(B.due.length, 'KEV deadline')} ${B.due.length === 1 ? 'falls' : 'fall'} within a week either side of today${over ? ', ' + (over === B.due.length ? (over === 1 ? 'and it has' : 'all of them have') : over + ' of them have') + ' already passed' : ''}.`);
+  const up = B.dueUp.length, past = B.duePast.length;
+  if (up) s.push(`${plural(up, 'KEV deadline')} ${up === 1 ? 'falls' : 'fall'} in the next 7 days${past ? ', and ' + num(past) + ' passed in the last 7' : ''}.`);
+  else if (past) s.push(`${plural(past, 'KEV deadline')} passed in the last 7 days.`);
   const d = Math.round((B.ptNext - todayStart()) / DAY);
   if (d <= 7) s.push(`Patch Tuesday is ${d === 0 ? 'today' : d === 1 ? 'tomorrow' : 'in ' + d + ' days'}.`);
   return s.join(' ');
@@ -1292,20 +1378,26 @@ function briefSummary(B) {
 function viewBrief() {
   if (!S.vulns.length) return stateBlock();
   const B = briefData(), d = new Date();
-  const line = v => `<li><span class="bl-s b-${v.band}">${v.score}</span><span class="bl-m"><b class="mono">${esc(v.id)}</b> ${esc(v.title)}<span class="faint"> ${esc(v.v || '')}${v.kev ? ', in KEV' : ''}${v.weap ? ', Metasploit module' : v.poc ? ', public exploit' : ''}${v.e != null ? ', EPSS ' + pct(v.e) : ''}</span></span></li>`;
-  const sec = (t, items, fn, emptyMsg) => `<section><h2>${t}</h2>${items.length ? `<ol class="bl">${items.map(fn || line).join('')}</ol>` : `<p class="faint">${emptyMsg}</p>`}</section>`;
+  const href = v => location.origin + '/#cve/' + encodeURIComponent(v.id);
+  const meta = v => [v.v, v.kev ? 'in CISA KEV' : '', v.weap ? 'Metasploit module' : v.poc ? 'public exploit' : '', v.e != null ? 'EPSS ' + pct(v.e) : ''].filter(Boolean).join(', ');
+  const item = (v, extra) => `<li><span class="bl-s b-${v.band}" title="Priority ${v.score}: ${band(v.score)[1]}">${v.score}</span><span class="bl-m"><a class="bl-id" href="${esc(href(v))}">${esc(v.id)}</a><span class="bl-t">${esc(v.title)}</span><span class="bl-x">${esc(extra || meta(v))}</span></span></li>`;
+  const sec = (t, items, fn, emptyMsg) => `<section><h2>${t}${items.length ? `<span>${num(items.length)}</span>` : ''}</h2>${items.length ? `<ol class="bl">${items.map(fn || (v => item(v))).join('')}</ol>` : `<p class="b-p faint">${emptyMsg}</p>`}</section>`;
+  const fig = (l, n, hot) => `<div class="b-fig"><span>${l}</span><b class="${hot && n ? 'hot' : ''}">${num(n)}</b></div>`;
   return `<div class="brief-bar"><button type="button" class="btn primary" data-act="print">${icon('print')}Print or save as PDF</button><button type="button" class="btn" data-act="briefMd">${icon('copy')}Copy for Teams or Slack</button><button type="button" class="btn ghost" data-act="briefMdFile">${icon('download')}Download Markdown</button></div>
 <article class="brief" id="briefDoc">
-<header><p class="b-brand">Cyber Digest</p><h1>Daily brief, ${DAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}</h1><p class="faint">Data as of ${S.generated ? new Date(S.generated).toUTCString().slice(5, 22) + ' UTC' : 'unknown'}. Priority 0 to 100 from CISA KEV, EPSS, CVSS and exploit intelligence.</p></header>
+<div class="b-top"><span class="b-brand">${MARK}Cyber Digest</span><span class="b-site">${esc(location.host)}</span></div>
+<p class="eyebrow"><i></i>Daily brief<span aria-hidden="true">·</span>Data as of ${S.generated ? stamp(S.generated) : 'unknown'}</p>
+<h1>${DAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]},<br><em>what needs doing.</em></h1>
 <p class="b-sum">${esc(briefSummary(B))}</p>
-${sec('New to CISA KEV, last 48 hours', B.kevNew, null, 'None.')}
+<div class="b-figs">${fig('Act now, 7 days', B.figs.act7, true)}${fig('Added to KEV, 7 days', B.figs.kev7)}${fig('KEV due, next 7 days', B.figs.due7)}${fig('New CVEs, 7 days', B.figs.new7)}</div>
+${sec('New to CISA KEV, last 48 hours', B.kevNew, null, 'Nothing new on the known-exploited list.')}
 ${sec('Top priority, last 7 days', B.top, null, 'Nothing scores 60 or more this week.')}
-${sec('KEV deadlines, a week either side', B.due, v => `<li><span class="bl-s b-${v.band}">${v.score}</span><span class="bl-m"><b class="mono">${esc(v.id)}</b> ${esc(v.title)}<span class="faint"> due ${fmtDate(v.dueTs)} (${relDay(v.dueTs)})</span></span></li>`, 'No deadlines this fortnight.')}
+${sec('KEV deadlines, a week either side', B.due, v => item(v, `Due ${fmtDate(v.dueTs)} (${relDay(v.dueTs)})${v.v ? ', ' + v.v : ''}`), 'No deadlines this fortnight.')}
 ${activeWatch().length ? sec('Your stack, last 7 days', B.stack, null, 'Nothing new for your watchlist.') : ''}
-${sec('EPSS movers', B.rising, v => `<li><span class="bl-s b-${v.band}">${v.score}</span><span class="bl-m"><b class="mono">${esc(v.id)}</b> ${esc(v.title)}<span class="faint"> EPSS up ${Math.round(v.edelta * 100)} points to ${pct(v.e)}</span></span></li>`, 'No big moves this week.')}
-${B.pt ? `<section><h2>Patch Tuesday</h2><p>${esc(MONTHS[+B.pt.month.slice(5) - 1])} release: ${num(B.pt.total)} CVEs, ${num(B.pt.critical)} critical, ${num(B.pt.exploited)} exploited zero-days, ${num(B.pt.disclosed)} publicly disclosed. Next release ${fmtDate(B.ptNext, true)}.</p></section>` : ''}
-<section><h2>Headlines</h2>${B.news.length ? `<ul class="bn">${B.news.map(n => `<li><a href="${esc(safeUrl(n.u))}" target="_blank" rel="noopener noreferrer">${esc(n.t)}</a> <span class="faint">${esc(n.s)}</span></li>`).join('')}</ul>` : '<p class="faint">No headlines in the last day and a half.</p>'}</section>
-<footer class="faint small">Generated by Cyber Digest from public sources. Guidance only, not security advice: check vendor advisories and your own environment before acting.</footer>
+${sec('EPSS movers', B.rising, v => item(v, `EPSS up ${Math.round(v.edelta * 100)} points to ${pct(v.e)}${v.v ? ', ' + v.v : ''}`), 'No big moves this week.')}
+${B.pt ? `<section><h2>Patch Tuesday</h2><p class="b-p">${esc(MONTHS[+B.pt.month.slice(5) - 1])} release: ${num(B.pt.total)} CVEs, ${num(B.pt.critical)} critical, ${plural(B.pt.exploited, 'exploited zero-day')}, ${num(B.pt.disclosed)} publicly disclosed. Next release ${fmtDate(B.ptNext, true)}, ${relDay(B.ptNext)}.</p></section>` : ''}
+<section><h2>Headlines${B.news.length ? `<span>${num(B.news.length)}</span>` : ''}</h2>${B.news.length ? `<ul class="bn">${B.news.map(n => `<li><a href="${esc(safeUrl(n.u))}" target="_blank" rel="noopener noreferrer">${esc(n.t)}</a><span>${esc(n.s)}, ${ago(n.ts)}</span></li>`).join('')}</ul>` : '<p class="b-p faint">No headlines in the last day and a half.</p>'}</section>
+<footer>Priority 0 to 100 calculated by Cyber Digest from CISA KEV, EPSS, CVSS and exploit intelligence. Generated from public sources at ${esc(location.host)}. Guidance only, not security advice: check vendor advisories and your own environment before acting.</footer>
 </article>`;
 }
 function briefMarkdown() {
@@ -1354,57 +1446,106 @@ function viewSettings() {
 ${panel('Appearance', '', `<div class="pad"><div class="seg-tabs" role="radiogroup" aria-label="Theme">${[['system', 'Match my device'], ['light', 'Light'], ['dark', 'Dark']].map(([k, l]) => `<button type="button" role="radio" aria-checked="${theme === k}" class="${theme === k ? 'on' : ''}" data-act="setTheme" data-k="${k}">${l}</button>`).join('')}</div></div>`)}
 ${panel('How priority is scored', '<button type="button" class="btn sm ghost" data-act="weightsReset">Reset to defaults</button>', `<div class="pad"><p class="muted">Each vulnerability starts at 0 and gains points for every piece of evidence below, capped at 100. 80 or more is Act now, 60 Prioritise, 35 Plan, below that Monitor. Change a weight and every list re-ranks on this device only.</p><div class="weights">${wRows}</div></div>`, 'wide')}
 ${panel('Your data', '', `<div class="pad"><p class="muted">Your watchlist, saved items, read marks and weights stay in this browser${LS ? '' : ' for this visit only (storage is blocked here)'}. None of it leaves your device: there are no accounts, no cookies and no trackers. Page views are counted anonymously by Cloudflare Web Analytics, which stores nothing on your device.</p><div class="toolbar tight"><button type="button" class="btn" data-act="exportSettings">${icon('download')}Export settings</button><button type="button" class="btn" data-act="importSettings">Import settings</button><button type="button" class="btn ghost" data-act="clearRead">Mark everything unread</button><button type="button" class="btn ghost danger" data-act="resetAll">Reset everything</button></div></div>`)}
-${panel('Sources', `<span class="faint">Snapshot from ${S.generated ? ago(S.generated) : 'unknown'}, refreshed every 3 hours</span>`, `<div class="pad"><table class="srcs-t"><thead><tr><th scope="col">Source</th><th scope="col">Status</th><th scope="col">Items</th><th scope="col">Last good update</th></tr></thead><tbody>${src}</tbody></table></div>`, 'wide')}
+${panel('Sources', `<span class="faint">Snapshot from ${S.generated ? ago(S.generated) : 'unknown'}, refreshed every 2 hours</span>`, `<div class="pad"><table class="srcs-t"><thead><tr><th scope="col">Source</th><th scope="col">Status</th><th scope="col">Items</th><th scope="col">Last good update</th></tr></thead><tbody>${src}</tbody></table></div>`, 'wide')}
 ${feedRows ? panel('Headline sources', '<span class="faint">Untick to hide a source everywhere</span>', `<div class="pad feeds">${feedRows}</div>`, 'wide') : ''}
 ${panel('About and notices', '', `<div class="pad prose">
-<p>Cyber Digest is an independent, non-commercial project that ranks public vulnerability and threat data into one daily queue. It runs as a static site: a scheduled job collects the sources every three hours and this page does all filtering in your browser. Open a vulnerability to see every reason behind its score.</p>
+<p>Cyber Digest is an independent, non-commercial project that ranks public vulnerability and threat data into one daily queue. It runs as a static site: a scheduled job collects the sources every 2 hours and this page does all filtering in your browser. Open a vulnerability to see every reason behind its score.</p>
 <p><b>Guidance only.</b> Data can be delayed, incomplete or wrong, and the priority score is an opinion calculated by Cyber Digest. It is not produced or endorsed by CISA, NIST, FIRST, MITRE, GitHub, Microsoft or abuse.ch, and it does not replace vendor advisories or your own risk assessment.</p>
 <p><b>NVD.</b> This product uses data from the NVD API but is not endorsed or certified by the NVD. <b>CVE and CWE</b> are trademarks of The MITRE Corporation, used under the <a href="https://www.cve.org/Legal/TermsOfUse" target="_blank" rel="noopener noreferrer">CVE</a> and <a href="https://cwe.mitre.org/about/termsofuse.html" target="_blank" rel="noopener noreferrer">CWE</a> terms of use. <b>KEV</b> is published by CISA. <b>EPSS</b> is by FIRST (<a href="https://www.first.org/epss/" target="_blank" rel="noopener noreferrer">first.org/epss</a>). <b>GitHub Advisory Database</b> content is CC BY 4.0. <b>Microsoft</b> release data comes from the MSRC CVRF API. <b>Exploit intelligence</b> indexes come from Metasploit Framework (BSD), Nuclei templates (MIT), Exploit-DB and PoC-in-GitHub; Cyber Digest links to them and hosts no exploit code. <b>Indicators</b> are by abuse.ch (CC0). <b>Headlines</b> belong to their publishers and link to the original.</p>
-<p>Product and company names are trademarks of their owners, used to identify products only. Typeface: Atkinson Hyperlegible Next and Mono by the Braille Institute (SIL Open Font License).</p>
-<p>Shortcuts: <kbd>/</kbd> or <kbd>Ctrl K</kbd> search, <kbd>J</kbd> <kbd>K</kbd> move through a list, <kbd>Enter</kbd> open, <kbd>S</kbd> save, <kbd>Esc</kbd> close.</p></div>`, 'wide')}
+<p>Product and company names are trademarks of their owners, used to identify products only. Typefaces: Instrument Sans and Instrument Serif by Instrument, JetBrains Mono by JetBrains, all under the SIL Open Font License.</p>
+<p>Shortcuts: <kbd>/</kbd> or <kbd>${MOD}</kbd> <kbd>K</kbd> search, <kbd>J</kbd> <kbd>K</kbd> move through a list, <kbd>Enter</kbd> open, <kbd>S</kbd> save, <kbd>Esc</kbd> close.</p></div>`, 'wide')}
 </div>`;
 }
 
 /* ───────────── chrome, routing and rendering ───────────── */
-function navHTML() {
-  const wN = S.vulns.filter(v => v.watch.length && v.ts >= Date.now() - 30 * DAY).length;
-  const sN = Object.keys(P.saved).length;
-  const actN = S.vulns.filter(v => v.score >= 80 && v.ts >= Date.now() - 30 * DAY).length;
-  const badge = id => id === 'today' && actN ? actN : id === 'watchlist' && wN ? wN : id === 'saved' && sN ? sN : '';
-  const curNav = cur === 'vendor' ? 'vendors' : cur === 'cve' ? 'vulns' : cur;
-  return NAV.map(([g, items]) => `<div class="ng"><span class="ng-h">${g}</span>${items.map(([id, ic, l]) => `<a href="#${id}" class="${curNav === id ? 'on' : ''}"${curNav === id ? ' aria-current="page"' : ''}>${icon(ic)}<span>${l}</span>${badge(id) ? `<span class="n" title="${id === 'today' ? 'Act now in the last 30 days' : ''}">${num(badge(id))}</span>` : ''}</a>`).join('')}</div>`).join('');
+const BNAV = [['today', 'today', 'Today'], ['vulns', 'vulns', 'Vulns'], ['patch-tuesday', 'pt', 'Patch Tue'], ['news', 'news', 'News']];
+const MORE = [['vendors', 'vendors', 'Vendors'], ['trends', 'trends', 'Trends'], ['iocs', 'iocs', 'Indicators'], ['watchlist', 'watch', 'Watchlist'], ['saved', 'saved', 'Saved'], ['brief', 'brief', 'Daily brief'], ['settings', 'settings', 'Settings']];
+function navState() {
+  const d30 = Date.now() - 30 * DAY;
+  return {
+    cur: cur === 'vendor' ? 'vendors' : cur === 'cve' ? 'vulns' : cur,
+    act: S.vulns.filter(v => v.score >= 80 && v.ts >= d30).length,
+    watch: S.vulns.filter(v => v.watch.length && v.ts >= d30).length,
+    saved: Object.keys(P.saved).length
+  };
 }
+function navHTML() {
+  const s = navState();
+  const badge = id => id === 'today' && s.act ? `<span class="n hot" title="${esc(plural(s.act, 'item') + ' at Act now in the last 30 days')}">${num(s.act)}</span>`
+    : id === 'watchlist' && s.watch ? `<span class="n" title="Matches in the last 30 days">${num(s.watch)}</span>` : id === 'saved' && s.saved ? `<span class="n">${num(s.saved)}</span>` : '';
+  const a = ([id, ic, l]) => `<a href="#${id}" class="${s.cur === id ? 'on' : ''}"${s.cur === id ? ' aria-current="page"' : ''}>${icon(ic)}<span>${l}</span>${badge(id)}</a>`;
+  return `<div class="ng">${NAV[0][1].map(a).join('')}</div><span class="nav-sep" aria-hidden="true"></span><div class="ng">${NAV[1][1].map(a).join('')}</div>`
+    + `<div class="ng ng-r">${NAV[2][1].map(a).join('')}<a href="#settings" class="nav-set${s.cur === 'settings' ? ' on' : ''}"${s.cur === 'settings' ? ' aria-current="page"' : ''} title="Settings and sources">${icon('settings')}<span>Settings and sources</span></a></div>`;
+}
+// Phones: the four most-used sections in thumb reach, everything else one tap away under More
+function bnavHTML() {
+  const s = navState(), inMore = !BNAV.some(b => b[0] === s.cur);
+  return BNAV.map(([id, ic, l]) => `<a href="#${id}" class="${s.cur === id ? 'on' : ''}"${s.cur === id ? ' aria-current="page"' : ''}>${icon(ic)}<span>${l}</span>${id === 'today' && s.act ? `<span class="n" aria-label="${esc(plural(s.act, 'item') + ' at Act now')}">${num(s.act)}</span>` : ''}</a>`).join('')
+    + `<button type="button" class="${inMore ? 'on' : ''}" data-act="sheetOpen" aria-haspopup="dialog" aria-controls="sheet" aria-expanded="${!$('#sheet').hidden}">${icon('more')}<span>More</span></button>`;
+}
+function sheetHTML() {
+  const s = navState();
+  return MORE.map(([id, ic, l]) => `<a href="#${id}" class="${s.cur === id ? 'on' : ''}"${s.cur === id ? ' aria-current="page"' : ''}>${icon(ic)}<span>${l}</span>${id === 'watchlist' && s.watch ? `<span class="n">${num(s.watch)}</span>` : id === 'saved' && s.saved ? `<span class="n">${num(s.saved)}</span>` : ''}</a>`).join('')
+    + `<a href="/feed.xml">${icon('rss')}<span>RSS feed</span></a>`;
+}
+function openSheet() {
+  const sh = $('#sheet'), g = $('#sheetGrid');
+  g.innerHTML = sheetHTML();
+  sh.hidden = false;
+  document.body.classList.add('lock');
+  $('#app').inert = true;
+  setTimeout(() => { const f = g.querySelector('a'); if (f) f.focus({ preventScroll: true }); }, 30);
+}
+function closeSheet(silent) {
+  const sh = $('#sheet');
+  if (sh.hidden) return;
+  sh.hidden = true;
+  $('#app').inert = false;
+  if (!D.id && $('#pal').hidden) document.body.classList.remove('lock');
+  updateChrome();
+  if (!silent) { const b = $('#bnav [data-act="sheetOpen"]'); if (b) b.focus({ preventScroll: true }); }
+}
+function tickerHTML() {
+  const items = S.vulns.filter(v => v.kev).sort((a, b) => b.kaTs - a.kaTs || byScore(a, b)).slice(0, 10);
+  if (!items.length) return '';
+  return `<div class="wrap tk-in"><span class="tk-l"><i class="dot"></i><span>Live signal</span></span><div class="tk-s" role="group" aria-label="Latest additions to CISA KEV">${items.map(v => `<button type="button" class="tk" data-act="open" data-id="${esc(v.id)}" title="${esc(v.id + ': ' + v.title + '. Added to CISA KEV ' + fmtDate(v.kaTs, true))}"><span class="blab b-${v.band}">${band(v.score)[1]}</span><span class="tk-id">${esc(v.id)}</span><span class="tk-t">${esc(v.title)}</span></button>`).join('')}</div></div>`;
+}
+function setHTML(el, h) { if (el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = h; } }
 function updateChrome() {
-  const nav = $('#nav'), h = navHTML();
-  if (nav.dataset.h !== h) { nav.dataset.h = h; nav.innerHTML = h; }
-  const foot = `<a href="#settings" class="${cur === 'settings' ? 'on' : ''}">${icon('settings')}<span>Settings and sources</span></a><a href="/feed.xml" class="rss">RSS feed</a>`;
-  const rf = $('#railFoot'); if (rf.dataset.h !== foot) { rf.dataset.h = foot; rf.innerHTML = foot; }
+  setHTML($('#nav'), navHTML());
+  setHTML($('#bnav'), bnavHTML());
+  if (!$('#sheet').hidden) setHTML($('#sheetGrid'), sheetHTML());
+  setHTML($('#pageHead'), pageHeadHTML());
+  const tk = $('#ticker'), th = cur === 'today' ? tickerHTML() : '';
+  setHTML(tk, th); tk.hidden = !th;
   const name = cur === 'vendor' ? (param || 'Vendor') : cur === 'cve' ? (param || '').toUpperCase() : VIEWS[cur][0];
-  $('#title').textContent = name;
   document.title = cur === 'today' ? 'Cyber Digest: what to patch and hunt today' : name + ' | Cyber Digest';
-  const stale = S.generated && Date.now() - S.generated > 8 * HOUR;
+  const age = S.generated ? Date.now() - S.generated : 0;
+  const stale = S.generated && age > 8 * HOUR;
   const fr = $('#fresh');
-  fr.textContent = S.loading && !S.generated ? 'Loading…' : S.generated ? 'Data ' + ago(S.generated) : '';
+  setHTML(fr, S.generated ? `<i class="dot${stale ? ' bad' : age > 3 * HOUR ? ' warn' : ''}"></i>Updated ${stamp(S.generated)}` : S.loading ? 'Loading…' : '');
   fr.className = 'fresh' + (stale ? ' stale' : '');
-  fr.title = S.generated ? 'Snapshot generated ' + new Date(S.generated).toUTCString() : '';
+  fr.title = S.generated ? 'Data snapshot from ' + ago(S.generated) + '. New data every 2 hours.' : '';
   const tb = $('#themeBtn');
   const nextT = { system: 'light', light: 'dark', dark: 'system' }[P.theme];
-  tb.innerHTML = icon(P.theme === 'dark' ? 'moon' : P.theme === 'light' ? 'sun' : 'auto');
+  setHTML(tb, icon(P.theme === 'dark' ? 'moon' : P.theme === 'light' ? 'sun' : 'auto'));
   tb.setAttribute('aria-label', 'Theme: ' + ({ system: 'matches your device', light: 'light', dark: 'dark' }[P.theme]) + '. Switch to ' + ({ system: 'device setting', light: 'light', dark: 'dark' }[nextT]));
   tb.title = tb.getAttribute('aria-label');
+  $('#searchBtn').title = 'Search (' + MOD + ' K or /)';
   // banner: shared stack, stale or failed sources
   const bn = $('#banner');
   let msg = '';
   if (S.stack) msg = `Viewing a shared stack: <b>${esc(S.stack.join(', '))}</b>. <button type="button" class="btn sm" data-act="stackKeep">Save as my watchlist</button> <button type="button" class="btn sm ghost" data-act="stackDrop">Use my own</button>`;
   else if (S.error && S.vulns.length) msg = `Could not refresh: ${esc(S.error)}. Showing the copy from ${ago(S.generated)}.`;
   else if (stale) msg = `This data is ${ago(S.generated).replace(' ago', '')} old. The scheduled update may be delayed; figures can be out of date.`;
-  if (bn.dataset.h !== msg) { bn.dataset.h = msg; bn.innerHTML = msg; bn.hidden = !msg; }
+  setHTML(bn, msg); bn.hidden = !msg;
 }
 let rt = 0;
 function sr() { if (rt) return; rt = requestAnimationFrame(() => { rt = 0; render(); }); }
 function render() {
   updateChrome();
-  const v = $('#view');
+  const v = $('#view'), cls = 'view wrap v-' + cur;
+  if (v.className !== cls) v.className = cls;
   if (cur === 'vulns' || cur === 'news') { VIEWS[cur][1](); }
   else {
     const ae = document.activeElement, fid = ae && v.contains(ae) && ae.id, sel = fid && ae.selectionStart != null ? [ae.selectionStart, ae.selectionEnd] : null;
@@ -1431,10 +1572,10 @@ function route() {
   const changed = name !== cur || p !== param;
   cur = name; param = p;
   if (name === 'vulns') { applyFilterQuery(params); $('#view').dataset.built = ''; } // URL came from outside: rebuild the toolbar so inputs match
-  if (changed) { $('#view').dataset.built = ''; window.scrollTo(0, 0); closeDrawer(true); document.body.classList.remove('nav-open'); }
+  closeSheet(true);
+  if (changed) { $('#view').dataset.built = ''; window.scrollTo(0, 0); closeDrawer(true); }
   if (name === 'patch-tuesday' || name === 'today' || name === 'brief') loadPTIndex();
   render();
-  if (changed) { const t = $('#title'); if (t && document.activeElement === document.body) { /* keep focus where it is for mouse users */ } }
 }
 window.addEventListener('hashchange', route);
 
@@ -1455,7 +1596,7 @@ function openDrawer(id) {
   if (CVE_RX.test(id)) liveLoad(id);
   setTimeout(() => { const d = $('#dw .drawer'); if (d) d.focus({ preventScroll: true }); }, 30);
   // mark the row read without a full re-render
-  $$(`.row[data-id="${CSS.escape(id)}"]`).forEach(r => r.classList.remove('unread'));
+  $$(`.row[data-id="${CSS.escape(id)}"], .qrow[data-id="${CSS.escape(id)}"]`).forEach(r => r.classList.remove('unread'));
 }
 function renderDrawer() {
   if (!D.id) return;
@@ -1516,7 +1657,7 @@ function palDraw() {
 }
 function palPick(i) { const it = PAL.items[i]; if (!it) return; closePalette(); it.act(); }
 function showShortcuts() {
-  toast('Shortcuts: / or Ctrl K to search, J and K to move, Enter to open, S to save, Esc to close');
+  toast('Shortcuts: / or ' + MOD + ' K to search, J and K to move, Enter to open, S to save, Esc to close');
 }
 
 /* ───────────── exports ───────────── */
@@ -1571,8 +1712,14 @@ const H = {
   theme: () => setTheme({ system: 'light', light: 'dark', dark: 'system' }[P.theme]),
   setTheme: el => setTheme(el.dataset.k),
   refresh: () => loadIntel(true),
-  navToggle: () => { const o = !document.body.classList.contains('nav-open'); document.body.classList.toggle('nav-open', o); $('.nav-btn').setAttribute('aria-expanded', o); },
-  navClose: () => { document.body.classList.remove('nav-open'); $('.nav-btn').setAttribute('aria-expanded', 'false'); },
+  sheetOpen: () => openSheet(),
+  sheetClose: () => closeSheet(),
+  scrollQueue: () => {
+    const q = $('#queue'); if (!q) return;
+    q.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+    const rows = $$(ROWS), r = q.querySelector('.qrow');
+    if (r) { rowSel = rows.indexOf(r); rows.forEach((x, i) => x.classList.toggle('kb', i === rowSel)); r.focus({ preventScroll: true }); }
+  },
   sort: el => { const k = el.dataset.k; if (F.sort === k) F.dir = F.dir === 'desc' ? 'asc' : 'desc'; else { F.sort = k; F.dir = k === 'vendor' || k === 'due' ? 'asc' : 'desc'; } F.limit = 60; sr(); },
   sig: el => { const k = el.dataset.k; F[k] = !F[k]; F.limit = 60; sr(); },
   clearSet: () => { F.set = ''; sr(); },
@@ -1637,6 +1784,7 @@ const H = {
 };
 document.addEventListener('click', e => {
   if (!e.target.closest('.menu')) $$('.menu-pop').forEach(p => { p.hidden = true; });
+  if (e.target.closest('#sheetGrid a')) closeSheet(true);
   const el = e.target.closest('[data-act]');
   if (!el) return;
   const fn = H[el.dataset.act];
@@ -1687,8 +1835,9 @@ $('#importFile').addEventListener('change', e => {
 
 /* ───────────── keyboard ───────────── */
 let rowSel = -1;
+const ROWS = '#view .row[data-id], #view .mrow[data-id], #view .qrow[data-id]';
 function moveRow(d) {
-  const rows = $$('#view .row[data-id], #view .mrow[data-id]');
+  const rows = $$(ROWS);
   if (!rows.length) return;
   rowSel = clamp(rowSel + d, 0, rows.length - 1);
   rows.forEach((r, i) => r.classList.toggle('kb', i === rowSel));
@@ -1707,7 +1856,7 @@ document.addEventListener('keydown', e => {
   }
   const ae = document.activeElement;
   if ((e.key === 'Enter' || e.key === ' ') && ae && ae.getAttribute && ae.getAttribute('role') === 'button' && ae.tagName !== 'BUTTON' && ae.dataset.act && H[ae.dataset.act]) { e.preventDefault(); H[ae.dataset.act](ae, e); return; }
-  if (e.key === 'Escape') { if (D.id) closeDrawer(); else if (document.body.classList.contains('nav-open')) H.navClose(); else $$('.menu-pop').forEach(p => { p.hidden = true; }); return; }
+  if (e.key === 'Escape') { if (!$('#sheet').hidden) closeSheet(); else if (D.id) closeDrawer(); else $$('.menu-pop').forEach(p => { p.hidden = true; }); return; }
   if (typing) { if (e.key === 'Enter' && document.activeElement.id === 'wq') H.watchAddInput(); return; }
   if (e.altKey || e.ctrlKey || e.metaKey) return;
   if (e.key === '/') { e.preventDefault(); openPalette(); return; }
@@ -1717,8 +1866,8 @@ document.addEventListener('keydown', e => {
   }
   if (e.key === 'j') moveRow(1);
   else if (e.key === 'k') moveRow(-1);
-  else if ((e.key === 'Enter' || e.key === 'o') && rowSel >= 0) { const r = $$('#view .row[data-id], #view .mrow[data-id]')[rowSel]; if (r) openDrawer(r.dataset.id); }
-  else if (e.key === 's' && rowSel >= 0) { const r = $$('#view .row[data-id], #view .mrow[data-id]')[rowSel]; if (r) toggleSave('cve:' + r.dataset.id); }
+  else if ((e.key === 'Enter' || e.key === 'o') && rowSel >= 0) { const r = $$(ROWS)[rowSel]; if (r) openDrawer(r.dataset.id); }
+  else if (e.key === 's' && rowSel >= 0) { const r = $$(ROWS)[rowSel]; if (r) toggleSave('cve:' + r.dataset.id); }
   else if (e.key === '?') showShortcuts();
 });
 $('#palQ').addEventListener('input', e => palSearch(e.target.value));

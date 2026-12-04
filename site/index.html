@@ -5,17 +5,19 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Cyber Digest: what to patch and hunt today</title>
 <meta name="description" content="Daily vulnerability triage for security teams. CISA KEV, EPSS, CVSS, Microsoft Patch Tuesday and exploit intelligence, scored 0 to 100 with every reason shown.">
-<meta name="theme-color" content="#F3F5F8" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0E1218" media="(prefers-color-scheme: dark)">
+<link rel="canonical" href="https://cybersecdigestdaily.com/">
+<meta name="theme-color" content="#F7F7F4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0A0D12" media="(prefers-color-scheme: dark)">
 <meta name="color-scheme" content="light dark">
 <meta name="application-name" content="Cyber Digest">
 <meta name="apple-mobile-web-app-title" content="Cyber Digest">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Cyber Digest">
 <meta property="og:locale" content="en_GB">
+<meta property="og:url" content="https://cybersecdigestdaily.com/">
 <meta property="og:title" content="Cyber Digest: what to patch and hunt today">
 <meta property="og:description" content="Exploited vulnerabilities, EPSS, Patch Tuesday and exploit intelligence, ranked into one daily queue.">
-<meta property="og:image" content="https://cyber-digest.pages.dev/assets/og-card.png">
+<meta property="og:image" content="https://cybersecdigestdaily.com/assets/og-card.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
@@ -24,7 +26,7 @@
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="alternate" type="application/rss+xml" title="Cyber Digest: exploited and high-priority vulnerabilities" href="/feed.xml">
-<link rel="preload" href="/assets/fonts/ahn-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/assets/fonts/isans-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/data/intel.json" as="fetch" crossorigin>
 <script src="/assets/theme.js"></script>
 <link rel="stylesheet" href="/assets/app.css">
@@ -33,27 +35,48 @@
 <body>
 <a class="skip" href="#view">Skip to content</a>
 <div class="app" id="app">
-  <aside class="rail" id="rail" aria-label="Main navigation">
-    <a class="brand" href="#today" aria-label="Cyber Digest, go to Today">
-      <svg class="brand-mark" viewBox="0 0 28 28" aria-hidden="true"><path d="M3 9 14 3l11 6"/><path d="M3 14l11-6 11 6" opacity=".7"/><path d="M3 19l11-6 11 6" opacity=".45"/><circle cx="14" cy="23" r="1.8"/></svg>
-      <span>Cyber Digest</span>
-    </a>
-    <nav class="nav" id="nav" aria-label="Sections"></nav>
-    <div class="rail-foot" id="railFoot"></div>
-  </aside>
-  <div class="scrim" data-act="navClose"></div>
-  <main class="main">
-    <header class="top">
-      <button type="button" class="ib nav-btn" data-act="navToggle" aria-label="Open menu" aria-expanded="false" aria-controls="rail"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
-      <h1 id="title">Today</h1>
-      <span class="fresh" id="fresh"></span>
-      <span class="sp"></span>
-      <button type="button" class="search-btn" data-act="palette" aria-label="Search and jump (Ctrl K)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg><span>Search CVEs, vendors, views</span><kbd>Ctrl K</kbd></button>
-      <button type="button" class="ib" data-act="theme" id="themeBtn" aria-label="Switch theme"></button>
-    </header>
-    <div class="banner" id="banner" role="status" hidden></div>
-    <div id="view" class="view" tabindex="-1"></div>
-  </main>
+  <header class="top" id="top">
+    <div class="wrap hd">
+      <a class="brand" href="#today" aria-label="Cyber Digest, go to Today">
+        <svg class="brand-mark" viewBox="0 0 28 28" aria-hidden="true"><path d="M3 9 14 3l11 6"/><path d="M3 14l11-6 11 6" opacity=".7"/><path d="M3 19l11-6 11 6" opacity=".45"/><circle cx="14" cy="23" r="1.8"/></svg>
+        <span class="brand-n">Cyber Digest</span><small>/ Intelligence</small>
+      </a>
+      <button type="button" class="search-btn" data-act="palette" id="searchBtn" aria-label="Search CVEs, vendors and products" aria-keyshortcuts="Control+K Meta+K /"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg><span class="s-t">Search CVE, vendor, product</span><span class="keys" aria-hidden="true"><kbd class="k-mod"></kbd><kbd>K</kbd></span></button>
+      <div class="hd-r">
+        <span class="fresh" id="fresh"></span>
+        <button type="button" class="ib box" data-act="theme" id="themeBtn" aria-label="Switch theme"></button>
+      </div>
+    </div>
+    <nav class="navbar" aria-label="Sections"><div class="wrap nav" id="nav"></div></nav>
+  </header>
+  <div class="ticker" id="ticker" hidden></div>
+  <div class="wrap"><div class="banner" id="banner" role="status" hidden></div></div>
+  <div class="wrap" id="pageHead"></div>
+  <main id="view" class="view wrap" tabindex="-1"></main>
+  <footer class="foot">
+    <div class="wrap foot-in">
+      <div>
+        <a class="brand" href="#today"><svg class="brand-mark" viewBox="0 0 28 28" aria-hidden="true"><path d="M3 9 14 3l11 6"/><path d="M3 14l11-6 11 6" opacity=".7"/><path d="M3 19l11-6 11 6" opacity=".45"/><circle cx="14" cy="23" r="1.8"/></svg><span>Cyber Digest</span></a>
+        <p>Independent threat intelligence from public sources, refreshed every 2 hours. Guidance only: check vendor advisories and your own environment before acting.</p>
+      </div>
+      <div>
+        <h2>Sources</h2>
+        <p>CISA KEV, NVD, FIRST EPSS, Microsoft MSRC, GitHub Advisory Database, Metasploit, Nuclei, Exploit-DB, PoC-in-GitHub, abuse.ch and security news, research and advisory feeds.</p>
+      </div>
+      <div>
+        <h2>More</h2>
+        <nav class="foot-l" aria-label="Footer"><a href="#settings">Settings and sources</a><a href="#brief">Daily brief</a><a href="/feed.xml">RSS feed</a></nav>
+      </div>
+    </div>
+  </footer>
+  <nav class="bnav" id="bnav" aria-label="Sections"></nav>
+</div>
+<div class="sheet-wrap" id="sheet" hidden>
+  <div class="sheet-scrim" data-act="sheetClose"></div>
+  <div class="sheet" role="dialog" aria-modal="true" aria-label="All sections" tabindex="-1">
+    <div class="sheet-grab" aria-hidden="true"></div>
+    <div class="sheet-g" id="sheetGrid"></div>
+  </div>
 </div>
 <div class="drawer-wrap" id="dw" hidden>
   <div class="drawer-scrim" data-act="closeDrawer"></div>
@@ -64,7 +87,7 @@
   <div class="pal" role="dialog" aria-modal="true" aria-label="Search and jump">
     <div class="pal-in"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg><input id="palQ" type="search" autocomplete="off" spellcheck="false" placeholder="CVE ID, vendor, product, view or action" aria-controls="palList" aria-activedescendant=""></div>
     <div class="pal-list" id="palList" role="listbox"></div>
-    <div class="pal-foot"><span><kbd>↑</kbd><kbd>↓</kbd> to move</span><span><kbd>Enter</kbd> to open</span><span><kbd>Esc</kbd> to close</span></div>
+    <div class="pal-foot"><span><kbd>↑</kbd> <kbd>↓</kbd> to move</span><span><kbd>Enter</kbd> to open</span><span><kbd>Esc</kbd> to close</span></div>
   </div>
 </div>
 <div class="tip" id="tip" role="tooltip" hidden></div>
