@@ -2,8 +2,8 @@
 """
 intel.py: builds the dataset behind the Cyber Digest dashboard.
 
-Runs in GitHub Actions after digest.py. Every source is optional: if one fails,
-the previous snapshot's data for that source is reused and flagged as stale,
+Runs in GitHub Actions (.github/workflows/daily.yml). Every source is optional: if one
+fails, the previous snapshot's data for that source is reused and flagged as stale,
 so a flaky upstream never blanks the site.
 
 Outputs (served by Cloudflare Pages from site/):
@@ -497,45 +497,6 @@ def _one_feed(f):
         return name, [], str(e)[:140]
 
 
-SOURCE_ALIASES = {"Bleeping Computer": "BleepingComputer", "Talos Intelligence": "Cisco Talos", "SANS ISC Diary": "SANS ISC",
-                  "Ars Technica Security": "Ars Technica", "CISA Advisories": "CISA", "Microsoft Security": "Microsoft Security",
-                  "Fortinet PSIRT": "Fortinet PSIRT", "Cisco PSIRT": "Cisco PSIRT"}
-ADVISORY_SOURCES = {"CISA", "CISA ICS", "NCSC UK", "CERT-EU", "Microsoft MSRC", "Cisco PSIRT", "Fortinet PSIRT", "Red Hat Security", "Palo Alto PSIRT"}
-
-
-def digest_items():
-    """Headlines digest.py collected in this same run: a second net for feeds that failed here."""
-    try:
-        d = json.loads((ROOT / "site" / "digest.json").read_text())
-    except Exception:
-        return []
-    out = []
-    for it in (d.get("news") or []) + (d.get("threats") or []):
-        if not it.get("url", "").startswith("http") or not it.get("published"):
-            continue
-        name = SOURCE_ALIASES.get(it.get("source"), it.get("source") or "")
-        cat = "news" if it.get("category") == "news" else ("advisory" if name in ADVISORY_SOURCES else "research")
-        try:
-            when = iso(datetime.fromisoformat(it["published"].replace("Z", "+00:00")))
-        except ValueError:
-            continue
-        text = clean(it.get("title")) + " " + clean(it.get("summary"))
-        out.append({"t": clean(it.get("title"), 220), "u": it["url"], "s": name, "c": cat, "d": when,
-                    "x": clean(it.get("summary"), 260), "cv": sorted({c.upper() for c in CVE_RX.findall(text)})[:12]})
-    return out
-
-
-def digest_ghsa():
-    try:
-        d = json.loads((ROOT / "site" / "digest.json").read_text())
-    except Exception:
-        return []
-    return [{"id": a.get("id"), "cve": a.get("cve") or "", "summary": clean(a.get("summary"), 200), "desc": "",
-             "sev": str(a.get("severity") or "").upper(), "score": a.get("cvss_score"), "pub": (a.get("published") or "")[:10],
-             "eco": a.get("ecosystem") or "", "pkgs": [a["pkg"]] if a.get("pkg") else [], "cwe": []}
-            for a in d.get("gh_advisories") or [] if a.get("id")]
-
-
 def fetch_news(prev_news):
     with ThreadPoolExecutor(max_workers=10) as ex:
         results = list(ex.map(_one_feed, FEEDS))
@@ -546,7 +507,7 @@ def fetch_news(prev_news):
         fresh.extend(items)
     # merge with the previous snapshot so a feed that is briefly down keeps its recent items
     by_url = {}
-    for it in digest_items() + (prev_news or []) + fresh:
+    for it in (prev_news or []) + fresh:
         if it.get("d", "") >= cutoff:
             key = re.sub(r"[?#].*$", "", it["u"]).rstrip("/").lower()
             by_url[key] = it
@@ -845,7 +806,7 @@ def main():
     # 3) GitHub advisories
     ghsa = run("ghsa", fetch_ghsa, default=None)
     if ghsa is None:
-        ghsa = prev.get("ghsa") or digest_ghsa()
+        ghsa = prev.get("ghsa") or []
         keep_previous("ghsa", prev_sources, SOURCES.get("ghsa", {}).get("msg", "unavailable"))
 
     # 4) Assemble the vulnerability set

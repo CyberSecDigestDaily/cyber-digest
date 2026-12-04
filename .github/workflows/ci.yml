@@ -1,16 +1,11 @@
 name: CI
 
-# Lightweight pre-merge checks so a broken pipeline or broken site JS never
-# reaches main / Cloudflare. Runs on every push and PR.
+# Fast checks so broken Python, JS or data never reaches main / Cloudflare.
 
 on:
   push:
     branches: [main]
-    paths-ignore:        # data-only digest commits don't need code validation
-      - 'digest.json'
-      - 'site/digest.json'
-      - 'site/kev.json'
-      - 'site/feed.json'
+    paths-ignore:        # data-only commits don't need code validation
       - 'site/data/**'
       - 'site/feed.xml'
       - 'site/sitemap.xml'
@@ -37,11 +32,8 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
-      - name: Python — compile pipeline scripts
-        run: python -m py_compile digest.py intel.py
-
-      - name: Python — import smoke test (no network)
-        run: python -c "import ast,sys; ast.parse(open('digest.py').read()); print('digest.py parses OK')"
+      - name: Python — compile intel.py
+        run: python -m py_compile intel.py
 
       - name: JS — syntax check all site scripts
         run: |
@@ -50,25 +42,23 @@ jobs:
             node --check "$f"
           done
 
-      - name: JSON — validate committed data files
+      - name: JSON — validate data files and manifest
         run: |
           python - <<'PY'
           import json, glob, sys
           bad = 0
-          for f in ["digest.json", "site/manifest.webmanifest"] + glob.glob("site/*.json") + glob.glob("site/data/*.json") + glob.glob("site/data/pt/*.json"):
+          for f in ["site/manifest.webmanifest"] + glob.glob("site/data/*.json") + glob.glob("site/data/pt/*.json"):
               try:
                   json.load(open(f))
                   print("OK  ", f)
-              except FileNotFoundError:
-                  print("skip", f, "(not present)")
               except Exception as e:
                   print("FAIL", f, e); bad += 1
           sys.exit(1 if bad else 0)
           PY
 
-      - name: HTML — basic sanity (no stray merge markers, single workflow)
+      - name: No merge markers
         run: |
-          if grep -RnE '^(<<<<<<<|=======|>>>>>>>)' site/ digest.py; then
+          if grep -RnE '^(<<<<<<<|=======|>>>>>>>)' site/ intel.py; then
             echo "Merge conflict markers found"; exit 1
           fi
           echo "OK"
