@@ -1,7 +1,26 @@
-# Cloudflare Pages serves clean URLs automatically (cves.html is served at
-# /cves and /cves.html 308-redirects to /cves). Do NOT add "/x /x.html 200"
-# rewrites — they fight that built-in redirect and cause ERR_TOO_MANY_REDIRECTS.
-# Only keep rules whose target differs from the clean-URL default.
-/feed        /feed.xml      200
-/cve/:slug   /cve.html      200
-/actor/:s    /actor.html    200
+# Cloudflare Pages serves clean URLs automatically (feed.xml at /feed.xml).
+# Do NOT add "/x /x.html 200" rewrites: they fight the built-in clean-URL redirect.
+/feed            /feed.xml        200
+# Retired pages from the old site point at the matching dashboard view.
+/cves            /#vulns          301
+/cves.html       /#vulns          301
+/cve/:id         /#cve/:id        301
+/cve             /#vulns          301
+/cve.html        /#vulns          301
+/wire            /#news           301
+/wire.html       /#news           301
+/search          /#vulns          301
+/search.html     /#vulns          301
+/briefing        /#brief          301
+/briefing.html   /#brief          301
+/about           /#settings       301
+/about.html      /#settings       301
+/legal           /#settings       301
+/legal.html      /#settings       301
+/actor           /                301
+/actor/:s        /                301
+/actor.html      /                301
+/subscribe       /                301
+/subscribe.html  /                301
+/tip             /                301
+/tip.html        /                301

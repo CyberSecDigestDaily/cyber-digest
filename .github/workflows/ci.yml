@@ -11,6 +11,10 @@ on:
       - 'site/digest.json'
       - 'site/kev.json'
       - 'site/feed.json'
+      - 'site/data/**'
+      - 'site/feed.xml'
+      - 'site/sitemap.xml'
+      - 'site/robots.txt'
   pull_request:
   workflow_dispatch:
 
@@ -33,15 +37,15 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
-      - name: Python — compile digest.py
-        run: python -m py_compile digest.py
+      - name: Python — compile pipeline scripts
+        run: python -m py_compile digest.py intel.py
 
       - name: Python — import smoke test (no network)
         run: python -c "import ast,sys; ast.parse(open('digest.py').read()); print('digest.py parses OK')"
 
       - name: JS — syntax check all site scripts
         run: |
-          for f in site/*.js; do
+          for f in $(find site -name '*.js' -not -path 'site/data/*'); do
             echo "node --check $f"
             node --check "$f"
           done
@@ -51,7 +55,7 @@ jobs:
           python - <<'PY'
           import json, glob, sys
           bad = 0
-          for f in ["digest.json"] + glob.glob("site/*.json"):
+          for f in ["digest.json", "site/manifest.webmanifest"] + glob.glob("site/*.json") + glob.glob("site/data/*.json") + glob.glob("site/data/pt/*.json"):
               try:
                   json.load(open(f))
                   print("OK  ", f)

@@ -1,336 +1,75 @@
 <!doctype html>
-<html lang="en">
+<html lang="en-GB">
 <head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Cyber Digest — Threat Intelligence & Cybersecurity News</title>
-<meta name="description" content="Daily threat intelligence for security teams. CVEs, KEV additions, adversary tracking — distilled before standup." />
-<link rel="preconnect" href="https://fonts.googleapis.com" />
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="styles.css" />
-<script>(()=>{try{const t=localStorage.getItem('cd-theme');if(t)document.documentElement.dataset.theme=t;else if(matchMedia('(prefers-color-scheme: light)').matches)document.documentElement.dataset.theme='light'}catch(e){}})();</script>
-<script defer src="app.js"></script>
-<style>
-.reads-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:1px;background:var(--hairline);border:1px solid var(--hairline);margin-top:32px}
-.read-card{background:var(--bg);padding:22px 24px;display:flex;flex-direction:column;gap:8px;transition:background .2s var(--ease);text-decoration:none;color:inherit}
-.read-card:hover{background:var(--bg-elev-1)}
-.read-card .rc-source{font-family:var(--font-mono);font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--fg-dim)}
-.read-card .rc-tag{display:inline-block;font-family:var(--font-mono);font-size:9.5px;letter-spacing:.10em;text-transform:uppercase;padding:2px 7px;border:1px solid var(--hairline-2);color:var(--fg-dim);margin-bottom:2px}
-.read-card h4{font-size:14px;font-weight:500;letter-spacing:-.01em;line-height:1.4;color:var(--fg);margin:0}
-.read-card p{font-size:12.5px;color:var(--fg-muted);line-height:1.5;margin:0;flex:1}
-.read-card .rc-foot{font-family:var(--font-mono);font-size:10.5px;color:var(--accent);letter-spacing:.06em;margin-top:4px}
-</style>
-<link rel="icon" type="image/svg+xml" href="/favicon.svg">
-<link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cyber Digest: what to patch and hunt today</title>
+<meta name="description" content="Daily vulnerability triage for security teams. CISA KEV, EPSS, CVSS, Microsoft Patch Tuesday and exploit intelligence, scored 0 to 100 with every reason shown.">
+<meta name="theme-color" content="#F3F5F8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0E1218" media="(prefers-color-scheme: dark)">
+<meta name="color-scheme" content="light dark">
+<meta name="application-name" content="Cyber Digest">
+<meta name="apple-mobile-web-app-title" content="Cyber Digest">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Cyber Digest">
+<meta property="og:locale" content="en_GB">
+<meta property="og:title" content="Cyber Digest: what to patch and hunt today">
+<meta property="og:description" content="Exploited vulnerabilities, EPSS, Patch Tuesday and exploit intelligence, ranked into one daily queue.">
+<meta property="og:image" content="https://cyber-digest.pages.dev/assets/og-card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/icon-192.png" sizes="192x192" type="image/png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="alternate" type="application/rss+xml" title="Cyber Digest: exploited and high-priority vulnerabilities" href="/feed.xml">
+<link rel="preload" href="/assets/fonts/ahn-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/data/intel.json" as="fetch" crossorigin>
+<script src="/assets/theme.js"></script>
+<link rel="stylesheet" href="/assets/app.css">
+<script src="/assets/app.js" defer></script>
 </head>
 <body>
-<div class="grid-bg"></div>
-
-<header class="site-header">
-  <div class="container">
-    <a href="index.html" class="brand">
-      <span class="brand-mark" aria-hidden="true">
-        <svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.6">
-          <path d="M3 9 L14 3 L25 9" />
-          <path d="M3 14 L14 8 L25 14" opacity=".7"/>
-          <path d="M3 19 L14 13 L25 19" opacity=".4"/>
-          <circle cx="14" cy="23" r="1.6" fill="currentColor" stroke="none"/>
-        </svg>
-      </span>
-      <span class="brand-name">Cyber Digest<span>/ Intelligence</span></span>
+<a class="skip" href="#view">Skip to content</a>
+<div class="app" id="app">
+  <aside class="rail" id="rail" aria-label="Main navigation">
+    <a class="brand" href="#today" aria-label="Cyber Digest, go to Today">
+      <svg class="brand-mark" viewBox="0 0 28 28" aria-hidden="true"><path d="M3 9 14 3l11 6"/><path d="M3 14l11-6 11 6" opacity=".7"/><path d="M3 19l11-6 11 6" opacity=".45"/><circle cx="14" cy="23" r="1.8"/></svg>
+      <span>Cyber Digest</span>
     </a>
-    <div class="header-actions">
-      <div class="clock" aria-label="Live UTC clock"><span class="pulse"></span><span data-clock-short>--:-- UTC</span></div>
-      <button class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle theme">
-        <svg class="icon-moon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79Z"/></svg>
-        <svg class="icon-sun" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
-      </button>
-    </div>
-  </div>
-</header>
-
-<!-- Live ticker: app.js populates from CISA KEV/NVD every 5 min. Items are clickable links to NVD. Hover for CVE brief. -->
-<div class="signal-bar" aria-label="Live threat signal">
-  <div class="container row">
-    <div class="label"><span class="pulse" aria-hidden="true"></span> Live signal</div>
-    <div class="ticker">
-      <div class="ticker-track" data-ticker-track></div>
-    </div>
+    <nav class="nav" id="nav" aria-label="Sections"></nav>
+    <div class="rail-foot" id="railFoot"></div>
+  </aside>
+  <div class="scrim" data-act="navClose"></div>
+  <main class="main">
+    <header class="top">
+      <button type="button" class="ib nav-btn" data-act="navToggle" aria-label="Open menu" aria-expanded="false" aria-controls="rail"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+      <h1 id="title">Today</h1>
+      <span class="fresh" id="fresh"></span>
+      <span class="sp"></span>
+      <button type="button" class="search-btn" data-act="palette" aria-label="Search and jump (Ctrl K)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg><span>Search CVEs, vendors, views</span><kbd>Ctrl K</kbd></button>
+      <button type="button" class="ib" data-act="theme" id="themeBtn" aria-label="Switch theme"></button>
+    </header>
+    <div class="banner" id="banner" role="status" hidden></div>
+    <div id="view" class="view" tabindex="-1"></div>
+  </main>
+</div>
+<div class="drawer-wrap" id="dw" hidden>
+  <div class="drawer-scrim" data-act="closeDrawer"></div>
+  <aside class="drawer" role="dialog" aria-modal="true" aria-labelledby="dwTitle" tabindex="-1"><div id="dwBody"></div></aside>
+</div>
+<div class="pal-wrap" id="pal" hidden>
+  <div class="pal-scrim" data-act="paletteClose"></div>
+  <div class="pal" role="dialog" aria-modal="true" aria-label="Search and jump">
+    <div class="pal-in"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg><input id="palQ" type="search" autocomplete="off" spellcheck="false" placeholder="CVE ID, vendor, product, view or action" aria-controls="palList" aria-activedescendant=""></div>
+    <div class="pal-list" id="palList" role="listbox"></div>
+    <div class="pal-foot"><span><kbd>↑</kbd><kbd>↓</kbd> to move</span><span><kbd>Enter</kbd> to open</span><span><kbd>Esc</kbd> to close</span></div>
   </div>
 </div>
-<main>
-<section class="hero">
-  <div class="container hero-grid">
-    <div class="reveal">
-      <div class="section-tag">Daily threat intelligence &middot; <span data-clock-short>--:-- UTC</span></div>
-      <h1>Threat intelligence,<br/><em>without the noise.</em></h1>
-      <p class="lede">
-        Cyber Digest tracks adversaries, CISA KEV additions, and exploited vulnerabilities
-        and distills them into briefings you can act on before standup.
-      </p>
-      <div class="urgency-line" id="hero-urgency" hidden style="display:flex;align-items:center;gap:10px;margin:0 0 22px;font-size:13.5px;line-height:1.4">
-        <span id="hero-urgency-level" style="font-family:var(--font-mono);font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;padding:3px 9px;border:1px solid currentColor;border-radius:2px;white-space:nowrap">—</span>
-        <span id="hero-urgency-msg" style="color:var(--fg-muted)"></span>
-      </div>
-      <div class="cta-row">
-        <a href="https://www.cisa.gov/known-exploited-vulnerabilities-catalog" target="_blank" rel="noopener" class="btn btn-primary btn-lg">CISA KEV catalog <span class="arr">-></span></a>
-        <a href="https://nvd.nist.gov/" target="_blank" rel="noopener" class="btn btn-ghost btn-lg">NVD database</a>
-      </div>
-
-      <!-- Latest exploited CVEs — moved out of the console; app.js populates [data-live-feed] -->
-      <div class="hero-feed">
-        <div class="hero-feed-head">Latest exploited &middot; CISA KEV</div>
-      <div class="console-feed" data-live-feed aria-label="Live event feed">
-        <div class="line" data-feed-vendor="fortinet"><span class="t">2024-10-23</span><span class="sev crit">CRIT</span><span class="msg">Fortinet FortiManager &mdash; exploitation by UNC5820 confirmed</span><span class="meta"><a href="https://nvd.nist.gov/vuln/detail/CVE-2024-47575" target="_blank" rel="noopener" style="color:var(--fg-muted);border-bottom:1px solid var(--hairline-2)">CVE-2024-47575</a></span></div>
-        <div class="line" data-feed-vendor="ivanti"><span class="t">2025-01-15</span><span class="sev crit">CRIT</span><span class="msg">Ivanti Connect Secure &mdash; stack buffer overflow, unauthenticated RCE</span><span class="meta"><a href="https://nvd.nist.gov/vuln/detail/CVE-2025-0282" target="_blank" rel="noopener" style="color:var(--fg-muted);border-bottom:1px solid var(--hairline-2)">CVE-2025-0282</a></span></div>
-        <div class="line" data-feed-vendor="vmware"><span class="t">2025-03-04</span><span class="sev crit">CRIT</span><span class="msg">VMware ESXi VCMI heap overflow &mdash; zero-day exploited in wild</span><span class="meta"><a href="https://nvd.nist.gov/vuln/detail/CVE-2025-22224" target="_blank" rel="noopener" style="color:var(--fg-muted);border-bottom:1px solid var(--hairline-2)">CVE-2025-22224</a></span></div>
-        <div class="line" data-feed-vendor="microsoft"><span class="t">2025-01-14</span><span class="sev high">HIGH</span><span class="msg">Microsoft Hyper-V NT Kernel privilege escalation &mdash; zero-day</span><span class="meta"><a href="https://nvd.nist.gov/vuln/detail/CVE-2025-21333" target="_blank" rel="noopener" style="color:var(--fg-muted);border-bottom:1px solid var(--hairline-2)">CVE-2025-21333</a></span></div>
-      </div>
-      </div>
-    </div>
-
-    <aside class="console reveal" aria-label="Live threat operations console">
-      <div class="console-head">
-        <div>Threat ops</div>
-        <div class="live"><span class="pulse"></span> Live &mdash; <span data-clock-short>--:--</span></div>
-      </div>
-      <div class="console-body">
-        <div class="metric">
-          <div class="k">New CVEs (7d)</div>
-          <div class="v" id="console-cve7d">—</div>
-          <div class="d" id="console-cve7d-sub">loading&hellip;</div>
-        </div>
-        <div class="metric">
-          <div class="k">KEV additions (7d)</div>
-          <div class="v" id="console-kev7d">—</div>
-          <div class="d" id="console-kev7d-sub">loading&hellip;</div>
-        </div>
-        <div class="metric">
-          <div class="k">EPSS high-risk</div>
-          <div class="v" id="console-epss-count">—</div>
-          <div class="d" id="console-epss-sub">loading&hellip;</div>
-        </div>
-        <div class="metric">
-          <div class="k">GHSA advisories</div>
-          <div class="v" id="console-gh-count">—</div>
-          <div class="d" id="console-gh-sub">loading&hellip;</div>
-        </div>
-      </div>
-      <!-- Tracked actors — rendered by ACTORS config in app.js — update there to change -->
-      <div class="console-actors" data-actors-list></div>
-      <!-- Latest published CVEs (cvefeed.io, live) — hidden until populated by app.js -->
-      <div class="console-cvefeed" data-cvefeed-wrap hidden>
-        <div class="ca-hdr">Latest CVEs &middot; live</div>
-        <div data-cvefeed-list></div>
-      </div>
-      <!-- Full CVE index with vendor/severity/exploited filtering lives on cves.html -->
-      <a class="console-cves-link" href="cves.html">Browse all CVEs &amp; filter by vendor <span class="arr">&rarr;</span></a>
-    </aside>
-  </div>
-</section>
-
-<!-- TRENDING CVEs -->
-<section class="section" style="padding-top:80px">
-  <div class="container">
-    <div class="section-head">
-      <div>
-        <div class="section-tag">Trending vulnerabilities &middot; CISA KEV + NVD</div>
-        <h2>The exploits actually being used.</h2>
-      </div>
-      <div class="right">
-        Source: <a href="https://www.cisa.gov/known-exploited-vulnerabilities-catalog" target="_blank" rel="noopener">CISA KEV</a> &middot; <a href="https://nvd.nist.gov/" target="_blank" rel="noopener">NVD</a>
-      </div>
-    </div>
-
-    <!-- app.js populates this from live CISA KEV data on page load -->
-    <div class="cve-grid" data-cve-grid>
-      <div class="cve crit" style="opacity:.4;pointer-events:none">
-        <div class="vendor">Loading&hellip;</div>
-        <div class="id">Fetching CISA KEV</div>
-        <h4>Live vulnerability data loading from CISA Known Exploited Vulnerabilities catalog</h4>
-        <div class="bars"><i class="bar on"></i><i class="bar on"></i><i class="bar on"></i><i class="bar on"></i><i class="bar"></i><i class="bar"></i><i class="bar"></i><i class="bar"></i><i class="bar"></i><i class="bar"></i></div>
-        <div class="foot"><span>CISA KEV</span><span class="kev">LIVE</span></div>
-      </div>
-    </div>
-  </div>
-</section>
-
-<!-- LIVE INTEL PANELS — EPSS / GitHub Advisories / Threat Feed -->
-<section class="section" style="padding-top:48px" data-threat-feed-section>
-  <div class="container">
-    <div class="section-head">
-      <div>
-        <div class="section-tag">Live intel &middot; Multi-source</div>
-        <h2>Signal from every layer.</h2>
-      </div>
-      <div class="right"><span data-digest-ts></span></div>
-    </div>
-    <div class="intel-panels">
-      <!-- EPSS Top Exploitability -->
-      <div class="intel-panel">
-        <div class="intel-panel-head">
-          <span>EPSS &middot; Top exploit risk</span>
-          <a href="https://www.first.org/epss/" target="_blank" rel="noopener">FIRST.org ↗</a>
-        </div>
-        <div data-epss-feed style="min-height:120px">
-          <div style="padding:20px 14px;font-family:var(--font-mono);font-size:11px;color:var(--fg-dim)">Loading EPSS scores&hellip;</div>
-        </div>
-      </div>
-      <!-- GitHub Security Advisories -->
-      <div class="intel-panel">
-        <div class="intel-panel-head">
-          <span>GitHub &middot; GHSA advisories</span>
-          <a href="https://github.com/advisories" target="_blank" rel="noopener">All ↗</a>
-        </div>
-        <div data-gh-feed style="min-height:120px">
-          <div style="padding:20px 14px;font-family:var(--font-mono);font-size:11px;color:var(--fg-dim)">Loading advisories&hellip;</div>
-        </div>
-      </div>
-      <!-- Aggregated Threat News (from digest.json) -->
-      <div class="intel-panel">
-        <div class="intel-panel-head">
-          <span>Threat news &middot; Aggregated feed</span>
-          <a href="https://krebsonsecurity.com/" target="_blank" rel="noopener">Sources ↗</a>
-        </div>
-        <div data-threat-feed style="min-height:120px">
-          <div style="padding:20px 14px;font-family:var(--font-mono);font-size:11px;color:var(--fg-dim)">Loading feed&hellip;</div>
-        </div>
-      </div>
-    </div>
-  </div>
-</section>
-
-<!-- TRENDING READS -->
-<section class="section" style="padding-top:64px">
-  <div class="container">
-    <div class="section-head">
-      <div>
-        <div class="section-tag">Trusted sources &middot; Vetted signal</div>
-        <h2>Where the signal comes from.</h2>
-      </div>
-      <div class="right">All links open the source directly</div>
-    </div>
-    <div class="reads-grid">
-      <a class="read-card" href="https://www.cisa.gov/news-events/cybersecurity-advisories" target="_blank" rel="noopener">
-        <div class="rc-source">CISA</div>
-        <span class="rc-tag">Official</span>
-        <h4>CISA Cybersecurity Advisories</h4>
-        <p>Official US government advisories, KEV additions, and emergency directives from the Cybersecurity and Infrastructure Security Agency.</p>
-        <div class="rc-foot">cisa.gov</div>
-      </a>
-      <a class="read-card" href="https://krebsonsecurity.com/" target="_blank" rel="noopener">
-        <div class="rc-source">Krebs on Security</div>
-        <span class="rc-tag">Journalism</span>
-        <h4>Krebs on Security</h4>
-        <p>Brian Krebs -- investigative reporting on cybercrime, breaches, and the underground economy. Consistently first on major incidents.</p>
-        <div class="rc-foot">krebsonsecurity.com</div>
-      </a>
-      <a class="read-card" href="https://blog.google/threat-analysis-group/" target="_blank" rel="noopener">
-        <div class="rc-source">Google TAG</div>
-        <span class="rc-tag">Research</span>
-        <h4>Google Threat Analysis Group</h4>
-        <p>State-sponsored actors, zero-days, and active exploit campaigns -- directly from Google's threat research team.</p>
-        <div class="rc-foot">blog.google</div>
-      </a>
-      <a class="read-card" href="https://cloud.google.com/blog/topics/threat-intelligence" target="_blank" rel="noopener">
-        <div class="rc-source">Mandiant / Google TI</div>
-        <span class="rc-tag">Intel</span>
-        <h4>Mandiant Threat Intelligence</h4>
-        <p>APT profiles, M-Trends data, and incident response findings from Mandiant -- now part of Google Cloud.</p>
-        <div class="rc-foot">cloud.google.com</div>
-      </a>
-      <a class="read-card" href="https://unit42.paloaltonetworks.com/" target="_blank" rel="noopener">
-        <div class="rc-source">Palo Alto Networks</div>
-        <span class="rc-tag">Research</span>
-        <h4>Unit 42 Threat Research</h4>
-        <p>Malware analysis, ransomware deep dives, and nation-state actor research from Palo Alto's Unit 42 team.</p>
-        <div class="rc-foot">unit42.paloaltonetworks.com</div>
-      </a>
-      <a class="read-card" href="https://blog.talosintelligence.com/" target="_blank" rel="noopener">
-        <div class="rc-source">Cisco Talos</div>
-        <span class="rc-tag">Research</span>
-        <h4>Talos Intelligence Blog</h4>
-        <p>Vulnerability research, malware analysis, and campaign tracking from one of the largest commercial threat intelligence teams.</p>
-        <div class="rc-foot">blog.talosintelligence.com</div>
-      </a>
-      <a class="read-card" href="https://www.bleepingcomputer.com/" target="_blank" rel="noopener">
-        <div class="rc-source">Bleeping Computer</div>
-        <span class="rc-tag">News</span>
-        <h4>Bleeping Computer</h4>
-        <p>Fast, accurate reporting on ransomware incidents, breaches, patch releases, and ongoing exploitation campaigns.</p>
-        <div class="rc-foot">bleepingcomputer.com</div>
-      </a>
-      <a class="read-card" href="https://www.microsoft.com/en-us/security/blog/" target="_blank" rel="noopener">
-        <div class="rc-source">Microsoft Security</div>
-        <span class="rc-tag">Advisory</span>
-        <h4>Microsoft Security Blog</h4>
-        <p>MSRC advisories, Patch Tuesday analysis, and threat actor reporting from Microsoft Threat Intelligence.</p>
-        <div class="rc-foot">microsoft.com</div>
-      </a>
-      <a class="read-card" href="https://www.recordedfuture.com/blog" target="_blank" rel="noopener">
-        <div class="rc-source">Recorded Future</div>
-        <span class="rc-tag">Intel</span>
-        <h4>Recorded Future Intelligence</h4>
-        <p>Geopolitically-informed threat intelligence covering nation-state operations, ransomware ecosystems, and dark web activity.</p>
-        <div class="rc-foot">recordedfuture.com</div>
-      </a>
-      <a class="read-card" href="https://risky.biz/" target="_blank" rel="noopener">
-        <div class="rc-source">Risky Business</div>
-        <span class="rc-tag">Podcast</span>
-        <h4>Risky Business</h4>
-        <p>Patrick Gray's weekly security podcast -- the most listened-to show in the industry. Essential for staying current.</p>
-        <div class="rc-foot">risky.biz</div>
-      </a>
-      <a class="read-card" href="https://therecord.media/" target="_blank" rel="noopener">
-        <div class="rc-source">The Record</div>
-        <span class="rc-tag">News</span>
-        <h4>The Record by Recorded Future</h4>
-        <p>Daily cybersecurity news covering nation-state incidents, policy, ransomware operations, and law enforcement actions.</p>
-        <div class="rc-foot">therecord.media</div>
-      </a>
-      <a class="read-card" href="https://www.securityweek.com/" target="_blank" rel="noopener">
-        <div class="rc-source">SecurityWeek</div>
-        <span class="rc-tag">News</span>
-        <h4>SecurityWeek</h4>
-        <p>Enterprise security news, CVE advisories, vendor announcements, and conference coverage for practitioners.</p>
-        <div class="rc-foot">securityweek.com</div>
-      </a>
-    </div>
-  </div>
-</section>
-
-</main>
-
-<footer class="site-footer">
-  <div class="container">
-    <div class="foot-grid">
-      <div class="foot-brand">
-        <a href="index.html" class="brand">
-          <span class="brand-mark"><svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 9 L14 3 L25 9"/><path d="M3 14 L14 8 L25 14" opacity=".7"/><path d="M3 19 L14 13 L25 19" opacity=".4"/><circle cx="14" cy="23" r="1.6" fill="currentColor" stroke="none"/></svg></span>
-          <span class="brand-name">Cyber Digest</span>
-        </a>
-        <p>Independent threat intelligence. Data sourced from CISA KEV, NVD, and vendor advisories.</p>
-      </div>
-      <div><h5>Sources</h5><ul>
-        <li><a href="https://www.cisa.gov/known-exploited-vulnerabilities-catalog" target="_blank" rel="noopener">CISA KEV</a></li>
-        <li><a href="https://nvd.nist.gov/" target="_blank" rel="noopener">NVD</a></li>
-        <li><a href="https://krebsonsecurity.com/" target="_blank" rel="noopener">Krebs on Security</a></li>
-        <li><a href="https://therecord.media/" target="_blank" rel="noopener">The Record</a></li>
-      </ul></div>
-      <div><h5>More sources</h5><ul>
-        <li><a href="https://unit42.paloaltonetworks.com/" target="_blank" rel="noopener">Unit 42</a></li>
-        <li><a href="https://blog.google/threat-analysis-group/" target="_blank" rel="noopener">Google TAG</a></li>
-        <li><a href="https://blog.talosintelligence.com/" target="_blank" rel="noopener">Cisco Talos</a></li>
-        <li><a href="https://www.microsoft.com/en-us/security/blog/" target="_blank" rel="noopener">Microsoft Security</a></li>
-      </ul></div>
-    </div>
-    <div class="foot-bottom">
-      <div>2026 Cyber Digest &middot; Independent &middot; Data: CISA KEV, NVD, vendor advisories.</div>
-      <div>Last updated <span data-clock-short>--:-- UTC</span></div>
-    </div>
-  </div>
-</footer>
+<div class="tip" id="tip" role="tooltip" hidden></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<input type="file" id="importFile" accept="application/json" hidden>
+<noscript><p class="noscript">Cyber Digest needs JavaScript to rank and filter vulnerabilities. The raw data is public at <a href="/data/intel.json">/data/intel.json</a> and as an <a href="/feed.xml">RSS feed</a>.</p></noscript>
 </body>
 </html>

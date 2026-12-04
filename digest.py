@@ -13,6 +13,10 @@ Optional env vars:
   GMAIL_APP_PASSWORD — Google App Password
   EMAIL_TO           — recipient(s), comma-separated
   DISCORD_WEBHOOK    — Discord notification URL
+  ABUSECH_AUTH_KEY   — abuse.ch Auth-Key for ThreatFox / MalwareBazaar
+  SITE_URL           — public site address used in notifications
+
+The dashboard dataset (site/data/) is built separately by intel.py.
 """
 
 import os, json, re, time, urllib.request, urllib.parse, urllib.error, feedparser
@@ -24,6 +28,8 @@ GMAIL_USER      = os.environ.get("GMAIL_USER", "")
 GMAIL_PASS      = os.environ.get("GMAIL_APP_PASSWORD", "")
 EMAIL_TO        = os.environ.get("EMAIL_TO", "")
 DISCORD_WEBHOOK = os.environ.get("DISCORD_WEBHOOK", "")
+ABUSECH_KEY     = os.environ.get("ABUSECH_AUTH_KEY", "")   # free key from https://auth.abuse.ch/ (required since Oct 2026)
+SITE_URL        = os.environ.get("SITE_URL", "https://cyber-digest.pages.dev").rstrip("/")
 
 CVE_LOOKBACK_HOURS = 168   # 7-day window — full CVE index for cves.html, not just exploited
 MAX_CVES           = 1000  # comprehensive index; paginated fetch below handles the volume
@@ -298,6 +304,7 @@ def fetch_threatfox_iocs() -> list:
     req     = urllib.request.Request(url, data=payload, headers={
         "Content-Type": "application/json",
         "User-Agent":   "CyberDigest/2.0",
+        **({"Auth-Key": ABUSECH_KEY} if ABUSECH_KEY else {}),
     })
     try:
         with urllib.request.urlopen(req, timeout=15) as resp:
@@ -328,6 +335,7 @@ def fetch_malwarebazaar() -> list:
     req     = urllib.request.Request(url, data=payload, headers={
         "Content-Type": "application/x-www-form-urlencoded",
         "User-Agent":   "CyberDigest/2.0",
+        **({"Auth-Key": ABUSECH_KEY} if ABUSECH_KEY else {}),
     })
     try:
         with urllib.request.urlopen(req, timeout=15) as resp:
@@ -472,7 +480,7 @@ def send_email(digest: dict) -> None:
     for k in kev:
         lines.append(f"  {k.get('cveID','?')} | {k.get('vendorProject','')} {k.get('product','')} | Added {k.get('dateAdded','')}")
     lines += ["", f"ThreatFox IOCs (24h): {len(digest.get('threatfox', []))}"]
-    lines += ["", "—", "https://cyber-digest.pages.dev/"]
+    lines += ["", "—", f"{SITE_URL}/#brief"]
 
     msg = MIMEMultipart()
     msg["Subject"] = f"[Cyber Digest] {digest['urgency']['level']} — {datetime.now(timezone.utc).strftime('%d %b %Y')}"
@@ -523,16 +531,31 @@ def post_discord(content: str) -> bool:
     return False
 
 def send_discord(digest: dict) -> None:
-    crits   = len([c for c in digest["cves"] if c["severity"] == "CRITICAL"])
-    ioc_cnt = len(digest.get("threatfox", []))
-    msg     = (f"**Cyber Digest** | {digest['urgency']['level']} | "
-               f"{crits} critical CVEs | {len(digest['kev'])} KEV | "
-               f"{ioc_cnt} ThreatFox IOCs (24h) | https://cyber-digest.pages.dev/")
-    send_discord.ok = post_discord(msg)
+    crits  = len([c for c in digest["cves"] if c["severity"] == "CRITICAL"])
+    cutoff = (datetime.now(timezone.utc) - timedelta(days=2)).strftime("%Y-%m-%d")
+    fresh  = [k for k in digest["kev"] if k.get("dateAdded", "") >= cutoff]
+    lines  = [f"**Cyber Digest** | {datetime.now(timezone.utc).strftime('%a %d %b')} | {digest['urgency']['level']}"]
+    if fresh:
+        lines.append("New in CISA KEV (48h): " + ", ".join(
+            f"{k.get('cveID')} ({k.get('vendorProject', '')} {k.get('product', '')})".strip() for k in fresh[:5]))
+    lines.append(f"{crits} critical CVEs this week | {digest.get('kev_7d', 0)} KEV additions in 7 days")
+    lines.append(f"Today's queue: {SITE_URL}/#today | Brief: {SITE_URL}/#brief")
+    send_discord.ok = post_discord("\n".join(lines))
 
 # ── MAIN ──────────────────────────────────────────────────────────────────────
+def previous_notify_date() -> str:
+    for path in ("digest.json", "site/digest.json"):
+        try:
+            with open(path) as f:
+                return json.load(f).get("notified_on", "")
+        except Exception:
+            continue
+    return ""
+
+
 def main():
     print("=== Cyber Digest pipeline v2 starting ===")
+    notified_on = previous_notify_date()
 
     # Primary vulnerability data
     cves = fetch_nvd_cves()
@@ -588,8 +611,18 @@ def main():
     cutoff_7d = (datetime.now(timezone.utc) - timedelta(days=7)).strftime("%Y-%m-%d")
     kev_7d_count = sum(1 for k in kev if k.get("dateAdded","") >= cutoff_7d)
 
+    # Notify once a day: on the first run at or after NOTIFY_HOUR UTC (GitHub's cron can run hours late,
+    # so matching one exact hour silently skipped days), or whenever SEND_DIGEST=1 (manual runs).
+    now_utc     = datetime.now(timezone.utc)
+    notify_hour = int(os.environ.get("NOTIFY_HOUR", "9"))
+    today       = now_utc.strftime("%Y-%m-%d")
+    notify      = os.environ.get("SEND_DIGEST", "") == "1" or (now_utc.hour >= notify_hour and notified_on != today)
+    if notify:
+        notified_on = today
+
     digest = {
         "generated":      datetime.now(timezone.utc).isoformat(),
+        "notified_on":    notified_on,
         "urgency":        urgency,
         "cves":           cves,
         "kev":            kev[:MAX_KEV],   # digest.json stays small; full catalog goes to kev.json
@@ -660,14 +693,11 @@ def main():
     print(f"Summary: {len(cves)} CVEs | {len(kev)} KEV | {len(gh_advisories)} GHSA | "
           f"{len(threatfox)} ThreatFox IOCs | {len(threats)+len(news)} feed items")
 
-    # Notifications — once daily only. Data refreshes hourly, but email/Discord
-    # should not fire 24x/day. Send at NOTIFY_HOUR UTC (default 09:00) or when forced.
-    notify_hour = int(os.environ.get("NOTIFY_HOUR", "9"))
-    if os.environ.get("SEND_DIGEST", "") == "1" or datetime.now(timezone.utc).hour == notify_hour:
+    if notify:
         send_email(digest)
         send_discord(digest)
     else:
-        print(f"[notify] skipped — not {notify_hour:02d}:00 UTC (set SEND_DIGEST=1 to force)")
+        print(f"[notify] skipped — already sent today ({notified_on}) or before {notify_hour:02d}:00 UTC (SEND_DIGEST=1 forces)")
 
     print("=== Done ===")
 
