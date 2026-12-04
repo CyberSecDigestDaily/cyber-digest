@@ -35,7 +35,7 @@
 
 ## DO NOT
 - Edit generated files by hand (`site/data/*`, `digest.json`, `site/*.json`, `site/feed.xml`)
-- Add inline `<script>` or third-party scripts/fonts (CSP blocks them; privacy promise in Settings)
+- Add inline `<script>` or third-party scripts/fonts (CSP blocks them; privacy promise in Settings). The one allowed exception is Cloudflare Web Analytics, which Pages injects.
 
 ## Git workflow
 - Branch: main. Remote: https://github.com/CyberSecDigestDaily/cyber-digest.git
