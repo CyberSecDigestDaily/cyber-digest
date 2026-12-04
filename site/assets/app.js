@@ -608,7 +608,7 @@ function columns(items, opt) {
     const tip = esc(it.tip || (it.label + ': ' + it.n));
     const h = it.n ? Math.max(3, it.n / mx * 100) : 0;
     const live = it.n && opt.act;
-    return `<${live ? 'button type="button"' : 'span'} class="col${live ? ' link' : ''}" ${live ? `data-act="${opt.act}" data-k="${esc(it.key)}"` : ''} data-tip="${tip}" aria-label="${tip}"><i${h ? ` style="height:${h.toFixed(1)}%"` : ' class="z"'}></i></${live ? 'button' : 'span'}>`;
+    return `<${live ? 'button type="button"' : 'span role="img"'} class="col${live ? ' link' : ''}" ${live ? `data-act="${opt.act}" data-k="${esc(it.key)}"` : ''} data-tip="${tip}" aria-label="${tip}"><i${h ? ` style="height:${h.toFixed(1)}%"` : ' class="z"'}></i></${live ? 'button' : 'span'}>`;
   }).join('');
   return `<figure class="chart"><div class="cols" style="height:${opt.h || 120}px" role="group" aria-label="${esc(opt.label || '')}">${cols}</div>
 <figcaption class="axis"><span>${esc(items[0].short || items[0].label)}</span><span>Peak ${num(mx)}${opt.unit ? ' ' + opt.unit : ''} a ${opt.per || (n > 26 && n < 32 ? 'day' : 'month')}</span><span>${esc(items[n - 1].short || items[n - 1].label)}</span></figcaption></figure>`;
@@ -820,8 +820,10 @@ function nextPatchTuesday(from) {
     if (pt >= todayStart()) return pt;
   }
 }
+// Returns the parts renderToday() writes into the hero that index.html ships. With no data yet it returns
+// nothing for the hero, so the shell stays exactly as first painted.
 function viewToday() {
-  if (!S.vulns.length) return stateBlock();
+  if (!S.vulns.length) return S.error ? { urg: '<b class="lvl l-elev">No data</b><span>The latest snapshot did not load, so there is no threat level yet.</span>', con: opsConsole(null, 'Unavailable'), rest: stateBlock() } : {};
   const now = Date.now(), t0 = todayStart(), d7 = now - 7 * DAY, d30 = now - 30 * DAY;
   const kev7 = S.vulns.filter(v => v.kev && v.kaTs >= t0 - 6 * DAY);
   const kevPrev = S.vulns.filter(v => v.kev && v.kaTs >= t0 - 13 * DAY && v.kaTs < t0 - 6 * DAY).length;
@@ -861,17 +863,6 @@ function viewToday() {
   const lvl = act7.length >= 3 || zeroDay || kev48 >= 3 ? ['high', 'High'] : act30.length || kev7.length >= 3 || overdue.length ? ['elev', 'Elevated'] : kev7.length || rising.length ? ['guard', 'Guarded'] : ['calm', 'Steady'];
   const why = [act30.length ? `${plural(act30.length, 'item')} at Act now in the last 30 days${act7.length ? ', ' + num(act7.length) + ' this week' : ''}.` : 'Nothing at Act now in the last 30 days.'];
   if (due7.length) why.push(`${plural(due7.length, 'KEV deadline')} in the next 7 days.`);
-
-  const hero = `<section class="hero">
-<div>
-<p class="eyebrow"><i></i>Daily threat intelligence<span aria-hidden="true">·</span>${DAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}${S.generated ? `<span aria-hidden="true">·</span>Updated ${stamp(S.generated)}` : ''}</p>
-<h1 class="display">Threat intelligence,<br><em>without the noise.</em></h1>
-<p class="lede">${lines.join(' ')}</p>
-<p class="urg"><b class="lvl l-${lvl[0]}" title="Threat level: set by Act-now items this week, new CISA KEV additions, exploited zero-days and missed deadlines">${lvl[1]}</b><span>${why.join(' ')}</span></p>
-<div class="cta"><button type="button" class="btn primary lg" data-act="scrollQueue">Open today's work queue${icon('arrowR')}</button><a class="btn lg" href="#brief">Daily brief</a></div>
-</div>
-${opsConsole({ act30, kev7, kevPrev, dueSoon, overdue, nvdTotal, new7, expl7, rising, stale })}
-</section>`;
 
   // the queue: new or newly urgent, ranked (recent, deadline near, or a real EPSS jump)
   const queue = S.vulns.filter(v => v.score >= 60 && (v.ts >= now - 60 * DAY || v.dueNear || (v.rising && (v.e7 == null || v.e7 < 0.5)))).sort(byScore);
@@ -921,29 +912,37 @@ ${opsConsole({ act30, kev7, kevPrev, dueSoon, overdue, nvdTotal, new7, expl7, ri
 <div class="sh"><div><p class="eyebrow">Live intel<span aria-hidden="true">·</span>multi-source</p><h2 class="display2" id="iTitle">Signal from every <em>layer.</em></h2></div></div>
 <div class="grid3">${lPanel}${dPanel}${rPanel}</div>
 <div class="grid2b">${ptPanel}${nPanel}</div></section>`;
-  return hero + qSec + intel;
+  return {
+    eb: `<i></i>Daily threat intelligence<span aria-hidden="true">·</span>${DAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}${S.generated ? `<span aria-hidden="true">·</span>Updated ${stamp(S.generated)}` : ''}`,
+    lede: lines.join(' '),
+    urg: `<b class="lvl l-${lvl[0]}" title="Threat level: set by Act-now items this week, new CISA KEV additions, exploited zero-days and missed deadlines">${lvl[1]}</b><span>${why.join(' ')}</span>`,
+    con: opsConsole({ act30, kev7, kevPrev, dueSoon, overdue, nvdTotal, new7, expl7, rising, stale }),
+    rest: qSec + intel
+  };
 }
 // The ops console beside the headline: six numbers that each open their list, and your stack.
-function opsConsole(o) {
-  const delta = o.kev7.length - o.kevPrev;
+// Without data (o null) it keeps the same frame with dashes, so nothing moves when the figures arrive;
+// index.html ships that frame with a "Loading" label. Returns the inside of <aside class="console">.
+function opsConsole(o, label) {
+  const delta = o ? o.kev7.length - o.kevPrev : 0, dash = '–';
   const m = (href, k, v, sub, hot) => `<a class="m" href="${href}"><span class="mk">${k}</span><span class="mv${hot ? ' hot' : ''}">${v}</span><span class="md">${sub}</span></a>`;
   const w = activeWatch();
-  const count = t => S.vulns.filter(v => v.watch.includes(t)).length;
+  const count = t => o ? num(S.vulns.filter(v => v.watch.includes(t)).length) : dash;
   const sugg = ['Microsoft', 'Fortinet', 'Cisco', 'Ivanti', 'Citrix', 'Palo Alto Networks', 'VMware'].filter(p => !w.some(t => t.toLowerCase() === p.toLowerCase())).slice(0, w.length ? 3 : 5);
-  const chips = w.map(t => `<a class="chip on mono" href="${vulnsLink({ q: t })}" title="${esc('Everything matching ' + t)}">${esc(t)} <span class="faint">${num(count(t))}</span></a>`).join('')
+  const chips = w.map(t => `<a class="chip on mono" href="${vulnsLink({ q: t })}" title="${esc('Everything matching ' + t)}">${esc(t)} <span class="faint">${count(t)}</span></a>`).join('')
     + (S.stack ? '' : sugg.map(t => `<button type="button" class="chip add mono" data-act="watchAdd" data-term="${esc(t)}" aria-label="${esc('Add ' + t + ' to your watchlist')}">${icon('plus')}${esc(t)}</button>`).join(''));
-  return `<aside class="console" aria-label="Threat operations summary">
-<div class="ch"><span>Threat ops</span><span class="live${o.stale ? ' stale' : ''}"><i class="dot${o.stale ? ' bad' : ''}"></i>${o.stale ? 'Delayed' : 'Live'}${S.generated ? ', ' + stamp(S.generated) : ''}</span></div>
+  const live = o ? `<span class="live${o.stale ? ' stale' : ''}"><i class="dot${o.stale ? ' bad' : ''}"></i>${o.stale ? 'Delayed' : 'Live'}${S.generated ? ', ' + stamp(S.generated) : ''}</span>`
+    : `<span class="live"><i class="dot"></i>${label || 'Loading'}</span>`;
+  return `<div class="ch"><span>Threat ops</span>${live}</div>
 <div class="mgrid">
-${m(vulnsLink({ prio: '80', range: '30' }), 'Act now · 30d', num(o.act30.length), 'score 80 or more', o.act30.length > 0)}
-${m(vulnsLink({ kev: true, range: '7', sort: 'date' }), 'KEV added · 7d', num(o.kev7.length), delta === 0 ? 'same as last week' : (delta > 0 ? '+' + delta : delta) + ' on last week')}
-${m(vulnsLink({ due: true, sort: 'due', dir: 'asc' }), 'KEV due · 14d', num(o.dueSoon.length), o.overdue.length ? num(o.overdue.length) + ' overdue' : 'none overdue')}
-${m(vulnsLink({ src: 'new' }), 'New CVEs · 7d', num(o.nvdTotal), o.new7.filter(v => v.sv === 'C').length + ' rated critical')}
-${m(vulnsLink({ src: 'new', poc: true }), 'Exploit code', num(o.expl7.length), 'new CVEs, public PoC')}
-${m(vulnsLink({ rising: true, sort: 'rise' }), 'EPSS rising', num(o.rising.length), '+10 pts in 7 days')}
+${m(vulnsLink({ prio: '80', range: '30' }), 'Act now · 30d', o ? num(o.act30.length) : dash, 'score 80 or more', o && o.act30.length > 0)}
+${m(vulnsLink({ kev: true, range: '7', sort: 'date' }), 'KEV added · 7d', o ? num(o.kev7.length) : dash, !o ? 'against last week' : delta === 0 ? 'same as last week' : (delta > 0 ? '+' + delta : delta) + ' on last week')}
+${m(vulnsLink({ due: true, sort: 'due', dir: 'asc' }), 'KEV due · 14d', o ? num(o.dueSoon.length) : dash, !o ? 'and overdue' : o.overdue.length ? num(o.overdue.length) + ' overdue' : 'none overdue')}
+${m(vulnsLink({ src: 'new' }), 'New CVEs · 7d', o ? num(o.nvdTotal) : dash, o ? o.new7.filter(v => v.sv === 'C').length + ' rated critical' : 'rated critical')}
+${m(vulnsLink({ src: 'new', poc: true }), 'Exploit code', o ? num(o.expl7.length) : dash, 'new CVEs, public PoC')}
+${m(vulnsLink({ rising: true, sort: 'rise' }), 'EPSS rising', o ? num(o.rising.length) : dash, '+10 pts in 7 days')}
 </div>
-<div class="sub"><div class="subh"><span>${S.stack ? 'Shared stack' : 'Your stack'}</span><a href="#watchlist">${w.length ? 'Edit' : 'Set up'}</a></div>${w.length ? '' : '<p>Add what you run and it ranks first everywhere.</p>'}<div class="chips">${chips}</div></div>
-</aside>`;
+<div class="sub"><div class="subh"><span>${S.stack ? 'Shared stack' : 'Your stack'}</span><a href="#watchlist">${w.length ? 'Edit' : 'Set up'}</a></div>${w.length ? '' : '<p>Add what you run and it ranks first everywhere.</p>'}<div class="chips">${chips}</div></div>`;
 }
 
 /* Vulnerabilities */
@@ -1507,11 +1506,16 @@ function closeSheet(silent) {
   if (!silent) { const b = $('#bnav [data-act="sheetOpen"]'); if (b) b.focus({ preventScroll: true }); }
 }
 function tickerHTML() {
+  const frame = inner => `<div class="wrap tk-in"><span class="tk-l"><i class="dot"></i><span>Live signal</span></span><div class="tk-s" role="group" aria-label="Latest additions to CISA KEV">${inner}</div></div>`;
+  // While the first snapshot loads, keep the empty bar (index.html ships it) so the page under it never jumps
+  if (!S.vulns.length) return S.error ? '' : frame('');
   const items = S.vulns.filter(v => v.kev).sort((a, b) => b.kaTs - a.kaTs || byScore(a, b)).slice(0, 10);
   if (!items.length) return '';
-  return `<div class="wrap tk-in"><span class="tk-l"><i class="dot"></i><span>Live signal</span></span><div class="tk-s" role="group" aria-label="Latest additions to CISA KEV">${items.map(v => `<button type="button" class="tk" data-act="open" data-id="${esc(v.id)}" title="${esc(v.id + ': ' + v.title + '. Added to CISA KEV ' + fmtDate(v.kaTs, true))}"><span class="blab b-${v.band}">${band(v.score)[1]}</span><span class="tk-id">${esc(v.id)}</span><span class="tk-t">${esc(v.title)}</span></button>`).join('')}</div></div>`;
+  return frame(items.map(v => `<button type="button" class="tk" data-act="open" data-id="${esc(v.id)}" title="${esc(v.id + ': ' + v.title + '. Added to CISA KEV ' + fmtDate(v.kaTs, true))}"><span class="blab b-${v.band}">${band(v.score)[1]}</span><span class="tk-id">${esc(v.id)}</span><span class="tk-t">${esc(v.title)}</span></button>`).join(''));
 }
 function setHTML(el, h) { if (el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = h; } }
+// Same, for big blocks: keeps the last HTML on the element object rather than in a DOM attribute
+function patch(el, h) { if (el && el._h !== h) { el._h = h; el.innerHTML = h; } }
 function updateChrome() {
   setHTML($('#nav'), navHTML());
   setHTML($('#bnav'), bnavHTML());
@@ -1541,13 +1545,32 @@ function updateChrome() {
   else if (stale) msg = `This data is ${ago(S.generated).replace(' ago', '')} old. The scheduled update may be delayed; figures can be out of date.`;
   setHTML(bn, msg); bn.hidden = !msg;
 }
+// Today: index.html ships the hero and every render fills those same elements in place. Rebuilding them
+// would move the page under the reader (layout shift) and restart the largest-paint timer (LCP).
+const TODAY_SHELL = (() => {
+  const v = $('#view');
+  return v && v.dataset.built === 'today' && v.querySelector('.hero') ? v.innerHTML
+    : `<section class="hero"><div><p class="eyebrow"></p><h1 class="display">Threat intelligence,<br><em>without the noise.</em></h1><p class="lede"></p><p class="urg"></p><div class="cta"><button type="button" class="btn primary lg" data-act="scrollQueue">Open today's work queue${icon('arrowR')}</button><a class="btn lg" href="#brief">Daily brief</a></div></div><aside class="console" aria-label="Threat operations summary"></aside></section><div id="todayRest"></div>`;
+})();
+function renderToday(v) {
+  if (v.dataset.built !== 'today' || !v.querySelector('.hero')) { v.innerHTML = TODAY_SHELL; v.dataset.built = 'today'; }
+  const t = viewToday(), hero = $('.hero', v);
+  const ae = document.activeElement, fid = ae && v.contains(ae) && ae.id;
+  if (t.eb != null) patch($('.eyebrow', hero), t.eb);
+  if (t.lede != null) patch($('.lede', hero), t.lede);
+  if (t.urg != null) patch($('.urg', hero), t.urg);
+  if (t.con != null) patch($('.console', hero), t.con);
+  patch($('#todayRest', v), t.rest || '');
+  if (fid && document.activeElement !== ae) { const el = document.getElementById(fid); if (el) el.focus({ preventScroll: true }); }
+}
 let rt = 0;
 function sr() { if (rt) return; rt = requestAnimationFrame(() => { rt = 0; render(); }); }
 function render() {
   updateChrome();
   const v = $('#view'), cls = 'view wrap v-' + cur;
   if (v.className !== cls) v.className = cls;
-  if (cur === 'vulns' || cur === 'news') { VIEWS[cur][1](); }
+  if (cur === 'today') renderToday(v);
+  else if (cur === 'vulns' || cur === 'news') { VIEWS[cur][1](); }
   else {
     const ae = document.activeElement, fid = ae && v.contains(ae) && ae.id, sel = fid && ae.selectionStart != null ? [ae.selectionStart, ae.selectionEnd] : null;
     v.dataset.built = '';
@@ -1901,6 +1924,7 @@ function rememberSeen() {
 async function boot() {
   trackVisit();
   route();
+  document.documentElement.classList.remove('nt'); // the first render has replaced or kept the Today shell
   await loadIntel();
   setTimeout(rememberSeen, 4000);
   setInterval(() => { if (document.visibilityState === 'visible') loadIntel(true); }, 20 * 60 * 1000);

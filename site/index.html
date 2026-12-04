@@ -20,7 +20,13 @@
 <meta property="og:image" content="https://cybersecdigestdaily.com/assets/og-card.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:alt" content="Cyber Digest: threat intelligence, without the noise. A vulnerability scored 94, Act now, with its evidence strip.">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Cyber Digest: what to patch and hunt today">
+<meta name="twitter:description" content="Exploited vulnerabilities, EPSS, Patch Tuesday and exploit intelligence, ranked into one daily queue.">
+<meta name="twitter:image" content="https://cybersecdigestdaily.com/assets/og-card.png">
+<meta name="twitter:image:alt" content="Cyber Digest: threat intelligence, without the noise. A vulnerability scored 94, Act now, with its evidence strip.">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/icon-192.png" sizes="192x192" type="image/png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -28,9 +34,9 @@
 <link rel="alternate" type="application/rss+xml" title="Cyber Digest: exploited and high-priority vulnerabilities" href="/feed.xml">
 <link rel="preload" href="/assets/fonts/isans-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/data/intel.json" as="fetch" crossorigin>
-<script src="/assets/theme.js"></script>
-<link rel="stylesheet" href="/assets/app.css">
-<script src="/assets/app.js" defer></script>
+<script src="/assets/theme.js?v=20261204"></script>
+<link rel="stylesheet" href="/assets/app.css?v=20261204">
+<script src="/assets/app.js?v=20261204" defer></script>
 </head>
 <body>
 <a class="skip" href="#view">Skip to content</a>
@@ -49,10 +55,35 @@
     </div>
     <nav class="navbar" aria-label="Sections"><div class="wrap nav" id="nav"></div></nav>
   </header>
-  <div class="ticker" id="ticker" hidden></div>
+  <div class="ticker" id="ticker"><div class="wrap tk-in"><span class="tk-l"><i class="dot"></i><span>Live signal</span></span><div class="tk-s" role="group" aria-label="Latest additions to CISA KEV"></div></div></div>
   <div class="wrap"><div class="banner" id="banner" role="status" hidden></div></div>
   <div class="wrap" id="pageHead"></div>
-  <main id="view" class="view wrap" tabindex="-1"></main>
+  <main id="view" class="view wrap v-today" tabindex="-1" data-built="today">
+<!-- Today ships as HTML so the headline paints before any script or data. app.js fills these same elements
+     in place: rebuilding them would move the page and restart the largest-paint clock (Core Web Vitals). -->
+<section class="hero">
+<div>
+<p class="eyebrow"><i></i>Daily threat intelligence<span aria-hidden="true">·</span><span class="eb-date"></span><span aria-hidden="true">·</span>Updated --:-- UTC</p>
+<h1 class="display">Threat intelligence,<br><em>without the noise.</em></h1>
+<p class="lede">Exploited vulnerabilities, KEV deadlines, EPSS movers and Microsoft Patch Tuesday, ranked into one queue you can act on before stand-up.</p>
+<p class="urg"><b class="lvl">Loading</b><span>The threat level comes from this week's exploitation evidence.</span></p>
+<div class="cta"><button type="button" class="btn primary lg" data-act="scrollQueue">Open today's work queue<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button><a class="btn lg" href="#brief">Daily brief</a></div>
+</div>
+<aside class="console" aria-label="Threat operations summary">
+<div class="ch"><span>Threat ops</span><span class="live"><i class="dot"></i>Loading</span></div>
+<div class="mgrid">
+<a class="m" href="#vulns?prio=80&amp;range=30"><span class="mk">Act now · 30d</span><span class="mv">–</span><span class="md">score 80 or more</span></a>
+<a class="m" href="#vulns?range=7&amp;kev=1&amp;sort=date"><span class="mk">KEV added · 7d</span><span class="mv">–</span><span class="md">against last week</span></a>
+<a class="m" href="#vulns?due=1&amp;sort=due&amp;dir=asc"><span class="mk">KEV due · 14d</span><span class="mv">–</span><span class="md">and overdue</span></a>
+<a class="m" href="#vulns?src=new"><span class="mk">New CVEs · 7d</span><span class="mv">–</span><span class="md">rated critical</span></a>
+<a class="m" href="#vulns?src=new&amp;poc=1"><span class="mk">Exploit code</span><span class="mv">–</span><span class="md">new CVEs, public PoC</span></a>
+<a class="m" href="#vulns?rising=1&amp;sort=rise"><span class="mk">EPSS rising</span><span class="mv">–</span><span class="md">+10 pts in 7 days</span></a>
+</div>
+<div class="sub"><div class="subh"><span>Your stack</span><a href="#watchlist">Set up</a></div><p>Add what you run and it ranks first everywhere.</p><div class="chips"><button type="button" class="chip add mono" data-act="watchAdd" data-term="Microsoft" aria-label="Add Microsoft to your watchlist"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Microsoft</button><button type="button" class="chip add mono" data-act="watchAdd" data-term="Fortinet" aria-label="Add Fortinet to your watchlist"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Fortinet</button><button type="button" class="chip add mono" data-act="watchAdd" data-term="Cisco" aria-label="Add Cisco to your watchlist"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Cisco</button><button type="button" class="chip add mono" data-act="watchAdd" data-term="Ivanti" aria-label="Add Ivanti to your watchlist"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Ivanti</button><button type="button" class="chip add mono" data-act="watchAdd" data-term="Citrix" aria-label="Add Citrix to your watchlist"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Citrix</button></div></div>
+</aside>
+</section>
+<div id="todayRest"></div>
+</main>
   <footer class="foot">
     <div class="wrap foot-in">
       <div>
