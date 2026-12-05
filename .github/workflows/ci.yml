@@ -42,6 +42,9 @@ jobs:
             node --check "$f"
           done
 
+      - name: JS — syntax check the scheduler Worker
+        run: node --check scheduler/worker.mjs
+
       - name: JSON — validate data files and manifest
         run: |
           python - <<'PY'

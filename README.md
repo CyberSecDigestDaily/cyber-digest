@@ -9,7 +9,7 @@ Cyber Digest ranks every known-exploited vulnerability (CISA KEV), every CVE pub
 **Features:** a ranked daily work queue, official Microsoft Patch Tuesday data with zero-day flags, vendor and trend views, 38 news, research and advisory feeds, abuse.ch indicators, shareable watchlists, CSV/JSON/calendar exports and a printable daily brief. It installs as an app and works offline.
 
 ## How it works
-- `intel.py` collects and scores the data every two hours in GitHub Actions and writes `site/data/`.
+- `intel.py` collects and scores the data every two hours in GitHub Actions and writes `site/data/`. A Cloudflare Worker (`scheduler/`) starts each run, because GitHub's own cron proved unreliable.
 - `site/` is a static app (plain HTML, CSS and JavaScript, no build step) served by Cloudflare Pages.
 - Filtering, scoring weights, watchlists and saved items run in the browser; nothing about visitors is stored.
 
