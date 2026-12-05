@@ -2,13 +2,18 @@ name: Update data
 
 # Builds site/data/ with intel.py and commits it; Cloudflare Pages deploys each commit.
 # Cadence: every 2 hours. Each update is one Pages build, and the free plan allows 500 builds
-# a month: 12 a day is about 372, which leaves room for code pushes. GitHub may delay or skip
-# scheduled runs at busy times, so the minute is off the hour and runs can also be triggered
-# by hand (workflow_dispatch) or by an external scheduler (repository_dispatch "refresh").
+# a month: 12 a day is about 372, which leaves room for code pushes.
+#
+# GitHub drops or delays many scheduled runs: the old 6-hourly schedule ran about half the time,
+# 1-2 hours late, and the first two 2-hourly slots (4 Dec, 20:37 and 22:37 UTC) never ran, so the
+# site sat on 18:45 data for 5 hours. So the schedule now asks every 20 minutes and the gate job
+# builds only once the published data is 110 minutes old: a dropped run costs 20 minutes, not 2 hours,
+# and builds stay at 13 a day at most. Gate runs take seconds and are free on a public repository.
+# Manual (workflow_dispatch) and external (repository_dispatch "refresh") runs always build.
 
 on:
   schedule:
-    - cron: "37 */2 * * *"
+    - cron: "9,29,49 * * * *"
   workflow_dispatch:
   repository_dispatch:
     types: [refresh]
@@ -19,12 +24,35 @@ concurrency:
   cancel-in-progress: false
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs:
+      due: ${{ steps.age.outputs.due }}
+    steps:
+      - name: Is the published data due a refresh?
+        id: age
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT" != "schedule" ]; then echo "due=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          last=$(gh api "repos/$GITHUB_REPOSITORY/commits?path=site/data/intel.json&per_page=1" --jq '.[0].commit.committer.date' || true)
+          if [ -z "$last" ]; then echo "No data commit found."; echo "due=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          age=$(( ( $(date -u +%s) - $(date -u -d "$last" +%s) ) / 60 ))
+          echo "Data published $last, $age minutes ago."
+          if [ "$age" -ge 110 ]; then echo "due=true" >> "$GITHUB_OUTPUT"; else echo "due=false" >> "$GITHUB_OUTPUT"; fi
+
   update:
+    needs: gate
+    if: needs.gate.outputs.due == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    permissions:
+      contents: write
 
     steps:
       - name: Checkout repo

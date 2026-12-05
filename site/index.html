@@ -34,9 +34,11 @@
 <link rel="alternate" type="application/rss+xml" title="Cyber Digest: exploited and high-priority vulnerabilities" href="/feed.xml">
 <link rel="preload" href="/assets/fonts/isans-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/data/intel.json" as="fetch" crossorigin>
-<script src="/assets/theme.js?v=20261204"></script>
-<link rel="stylesheet" href="/assets/app.css?v=20261204">
-<script src="/assets/app.js?v=20261204" defer></script>
+<!-- Structured data for search engines: a JSON data block, not a script. Browsers never run it, so the CSP (script-src 'self') does not apply. -->
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://cybersecdigestdaily.com/#website","url":"https://cybersecdigestdaily.com/","name":"Cyber Digest","alternateName":"CyberSecDigestDaily","description":"Daily vulnerability triage for security teams: CISA KEV, EPSS, CVSS, Microsoft Patch Tuesday and exploit intelligence, scored 0 to 100 with every reason shown.","inLanguage":"en-GB","publisher":{"@id":"https://cybersecdigestdaily.com/#org"}},{"@type":"Organization","@id":"https://cybersecdigestdaily.com/#org","name":"Cyber Digest","url":"https://cybersecdigestdaily.com/","logo":"https://cybersecdigestdaily.com/icon-512.png"}]}</script>
+<script src="/assets/theme.js?v=20261205"></script>
+<link rel="stylesheet" href="/assets/app.css?v=20261205">
+<script src="/assets/app.js?v=20261205" defer></script>
 </head>
 <body>
 <a class="skip" href="#view">Skip to content</a>
@@ -63,7 +65,7 @@
      in place: rebuilding them would move the page and restart the largest-paint clock (Core Web Vitals). -->
 <section class="hero">
 <div>
-<p class="eyebrow"><i></i>Daily threat intelligence<span aria-hidden="true">·</span><span class="eb-date"></span><span aria-hidden="true">·</span>Updated --:-- UTC</p>
+<p class="eyebrow"><i></i>Daily threat intelligence<span aria-hidden="true">·</span><span class="eb-date"></span><span aria-hidden="true">·</span><span class="eb-up">Updated <time class="ago">--</time></span></p>
 <h1 class="display">Threat intelligence,<br><em>without the noise.</em></h1>
 <p class="lede">Exploited vulnerabilities, KEV deadlines, EPSS movers and Microsoft Patch Tuesday, ranked into one queue you can act on before stand-up.</p>
 <p class="urg"><b class="lvl">Loading</b><span>The threat level comes from this week's exploitation evidence.</span></p>
@@ -84,6 +86,35 @@
 </section>
 <div id="todayRest"></div>
 </main>
+  <!-- Static, so crawlers that do not run JavaScript still get a full description of the page (SEO tools flag
+       pages under 300 words). Below the fold on every screen, so it never moves while data loads. -->
+  <section class="about" aria-labelledby="aboutTitle">
+    <div class="wrap about-in">
+      <div class="about-h">
+        <p class="eyebrow"><i></i>About Cyber Digest</p>
+        <h2 class="display2" id="aboutTitle">What to patch first, <em>and why.</em></h2>
+        <p>Cyber Digest turns the day's public vulnerability and threat data into one ranked list, so a security team can agree what to fix first in minutes, not hours.</p>
+      </div>
+      <div class="about-g">
+        <div>
+          <h3>What it covers</h3>
+          <p>Every two hours it collects the CISA Known Exploited Vulnerabilities catalogue, the last seven days of CVEs from NVD, GitHub security advisories and Microsoft's Patch Tuesday releases, then checks each vulnerability for exploit code, EPSS movement and mentions in dozens of security news and advisory feeds.</p>
+        </div>
+        <div>
+          <h3>How the score works</h3>
+          <p>Each one gets a priority from 0 to 100 built from public evidence: a KEV listing, ransomware use, EPSS exploitation probability, CVSS severity, Metasploit modules, proof-of-concept code, perimeter exposure and KEV deadlines. 80 or more is Act now, 60 Prioritise, 35 Plan and anything lower Monitor. Every score shows its reasons, and you can change the weights in <a href="#settings">Settings</a>.</p>
+        </div>
+        <div>
+          <h3>Who it is for</h3>
+          <p>Security analysts, vulnerability managers, IT teams and managed service providers who need a defensible answer to ‘what do we patch first?’ before stand-up, without a paid threat intelligence platform or a morning lost to reading feeds.</p>
+        </div>
+        <div>
+          <h3>Start here</h3>
+          <p>Open the <a href="#vulns">vulnerability list</a>, add the vendors you run to <a href="#watchlist">your stack</a> so they rank first, and share a filtered link with your team. Export to CSV, JSON or your calendar, print the <a href="#brief">daily brief</a>, or follow new exploited vulnerabilities in the <a href="/feed.xml">RSS feed</a>. No account and no cookies: your settings stay in your browser.</p>
+        </div>
+      </div>
+    </div>
+  </section>
   <footer class="foot">
     <div class="wrap foot-in">
       <div>
