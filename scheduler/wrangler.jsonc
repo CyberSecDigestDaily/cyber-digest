@@ -1,5 +1,6 @@
 // Cloudflare Worker that starts the "Update data" GitHub workflow every 2 hours (see worker.mjs).
-// Deploy from this folder with `npx wrangler deploy`, or paste worker.mjs into the dashboard editor.
+// Deployed by Cloudflare Workers Builds on every push to main that changes scheduler/ (root /scheduler,
+// watch path scheduler/*). This file sets the Worker's name and its cron trigger.
 // The GH_TOKEN secret is set in the dashboard (Settings > Variables and Secrets) and survives deploys.
 {
   "name": "cyber-digest-scheduler",

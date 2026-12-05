@@ -18,7 +18,7 @@
     - `site/feed.xml` (RSS), `site/sitemap.xml` (HTML pages only, with lastmod: the RSS feed is not a page), robots.txt sitemap line
     - Every source is optional: a failure reuses the previous snapshot's values and is flagged in `sources`
 - `ci.yml` checks Python, JS (site and scheduler) and JSON on every push/PR.
-- `scheduler/` is not part of the site: Pages serves `site/` only. Deploy changes to the Worker with `npx wrangler deploy` in `scheduler/` or by pasting `worker.mjs` into the Cloudflare dashboard editor.
+- `scheduler/` is not part of the site: Pages serves `site/` only. The Worker deploys itself through Cloudflare Workers Builds (connected 5 Dec 2026: root `/scheduler`, watch path `scheduler/*`, `npx wrangler deploy`), so merging a change under `scheduler/` to main redeploys its code and cron. Data commits don't touch `scheduler/` and never trigger a Worker build.
 
 ## Front end (site/)
 | File | Purpose |
