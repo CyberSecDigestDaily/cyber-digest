@@ -742,11 +742,14 @@ def write_rss(rows, titles):
 
 
 def write_site_files():
-    """Keep sitemap.xml and the robots.txt sitemap line pointing at SITE_URL (the custom domain by default)."""
+    """Keep sitemap.xml and the robots.txt sitemap line pointing at SITE_URL (the custom domain by default).
+    The sitemap lists HTML pages only. The dashboard is one page (its views are #hash routes, which search
+    engines treat as the same URL), and the RSS feed is not a page: listing it made SEO crawlers report a
+    non-indexable URL. lastmod is the data time, which is when the page content last changed."""
     site = ROOT / "site"
     (site / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
-                                      f"<url><loc>{SITE_URL}/</loc><changefreq>hourly</changefreq><priority>1.0</priority></url>"
-                                      f"<url><loc>{SITE_URL}/feed.xml</loc><changefreq>hourly</changefreq><priority>0.5</priority></url></urlset>\n")
+                                      f"<url><loc>{SITE_URL}/</loc><lastmod>{NOW.strftime('%Y-%m-%dT%H:%M:%SZ')}</lastmod>"
+                                      "<changefreq>hourly</changefreq></url></urlset>\n")
     rb = site / "robots.txt"
     if rb.exists():
         rb.write_text(re.sub(r"(?m)^Sitemap: .*$", f"Sitemap: {SITE_URL}/sitemap.xml", rb.read_text()))

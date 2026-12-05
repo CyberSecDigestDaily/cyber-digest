@@ -488,6 +488,18 @@ const MOD = IS_MAC ? '⌘' : 'Ctrl';
 const hhmm = ts => new Date(ts).toISOString().slice(11, 16);
 // "17:24 UTC" today, "3 Dec, 17:24 UTC" for anything older
 const stamp = ts => (ts < todayStart() ? fmtDate(ts) + ', ' : '') + hhmm(ts) + ' UTC';
+// Data freshness. New data is due every 2 hours, so over 3 hours old means a scheduled run was missed.
+const LATE = 3 * HOUR, STALE = 8 * HOUR;
+const dataAge = () => S.generated ? Date.now() - S.generated : 0;
+const ageDot = () => { const a = dataAge(); return a > STALE ? ' bad' : a > LATE ? ' warn' : ''; };
+// Data age reads "40 min ago", not "18:45 UTC": a bare time looks like a clock that is wrong.
+// The exact time is the tooltip; updateChrome() keeps the wording current while the page stays open.
+const agoTime = ts => `<time class="ago" datetime="${new Date(ts).toISOString()}" title="${esc('Data snapshot ' + stamp(ts) + '. New data every 2 hours.')}">${ago(ts)}</time>`;
+// The console's badge: Live while the data is under 3 hours old, then Delayed (amber, red after 8 hours)
+const liveBadge = () => {
+  const a = dataAge();
+  return `<span class="live${a > STALE ? ' stale' : a > LATE ? ' late' : ''}"><i class="dot${ageDot()}"></i>${a > LATE ? 'Delayed' : 'Live'}${S.generated ? ' · ' + agoTime(S.generated) : ''}</span>`;
+};
 const icon = (n, cls) => `<svg class="i${cls ? ' ' + cls : ''}" viewBox="0 0 24 24" aria-hidden="true">${IC[n] || ''}</svg>`;
 
 /* ───────────── small components ───────────── */
@@ -836,7 +848,6 @@ function viewToday() {
   const expl7 = new7.filter(v => v.poc || v.weap);
   const rising = S.vulns.filter(v => v.rising).sort((a, b) => b.edelta - a.edelta || byScore(a, b));
   const nvdTotal = (S.meta.nvd && S.meta.nvd.total) || new7.length;
-  const stale = S.generated && now - S.generated > 8 * HOUR;
   const d = new Date();
 
   // the situation, in one or two plain sentences
@@ -913,10 +924,10 @@ function viewToday() {
 <div class="grid3">${lPanel}${dPanel}${rPanel}</div>
 <div class="grid2b">${ptPanel}${nPanel}</div></section>`;
   return {
-    eb: `<i></i>Daily threat intelligence<span aria-hidden="true">·</span>${DAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}${S.generated ? `<span aria-hidden="true">·</span>Updated ${stamp(S.generated)}` : ''}`,
+    eb: `<i></i>Daily threat intelligence<span aria-hidden="true">·</span>${DAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}<span aria-hidden="true">·</span><span class="eb-up">Updated ${S.generated ? agoTime(S.generated) : '<time class="ago">--</time>'}</span>`,
     lede: lines.join(' '),
     urg: `<b class="lvl l-${lvl[0]}" title="Threat level: set by Act-now items this week, new CISA KEV additions, exploited zero-days and missed deadlines">${lvl[1]}</b><span>${why.join(' ')}</span>`,
-    con: opsConsole({ act30, kev7, kevPrev, dueSoon, overdue, nvdTotal, new7, expl7, rising, stale }),
+    con: opsConsole({ act30, kev7, kevPrev, dueSoon, overdue, nvdTotal, new7, expl7, rising }),
     rest: qSec + intel
   };
 }
@@ -931,7 +942,7 @@ function opsConsole(o, label) {
   const sugg = ['Microsoft', 'Fortinet', 'Cisco', 'Ivanti', 'Citrix', 'Palo Alto Networks', 'VMware'].filter(p => !w.some(t => t.toLowerCase() === p.toLowerCase())).slice(0, w.length ? 3 : 5);
   const chips = w.map(t => `<a class="chip on mono" href="${vulnsLink({ q: t })}" title="${esc('Everything matching ' + t)}">${esc(t)} <span class="faint">${count(t)}</span></a>`).join('')
     + (S.stack ? '' : sugg.map(t => `<button type="button" class="chip add mono" data-act="watchAdd" data-term="${esc(t)}" aria-label="${esc('Add ' + t + ' to your watchlist')}">${icon('plus')}${esc(t)}</button>`).join(''));
-  const live = o ? `<span class="live${o.stale ? ' stale' : ''}"><i class="dot${o.stale ? ' bad' : ''}"></i>${o.stale ? 'Delayed' : 'Live'}${S.generated ? ', ' + stamp(S.generated) : ''}</span>`
+  const live = o ? liveBadge()
     : `<span class="live"><i class="dot"></i>${label || 'Loading'}</span>`;
   return `<div class="ch"><span>Threat ops</span>${live}</div>
 <div class="mgrid">
@@ -1525,12 +1536,15 @@ function updateChrome() {
   setHTML(tk, th); tk.hidden = !th;
   const name = cur === 'vendor' ? (param || 'Vendor') : cur === 'cve' ? (param || '').toUpperCase() : VIEWS[cur][0];
   document.title = cur === 'today' ? 'Cyber Digest: what to patch and hunt today' : name + ' | Cyber Digest';
-  const age = S.generated ? Date.now() - S.generated : 0;
-  const stale = S.generated && age > 8 * HOUR;
+  const stale = S.generated && dataAge() > STALE;
   const fr = $('#fresh');
-  setHTML(fr, S.generated ? `<i class="dot${stale ? ' bad' : age > 3 * HOUR ? ' warn' : ''}"></i>Updated ${stamp(S.generated)}` : S.loading ? 'Loading…' : '');
+  setHTML(fr, S.generated ? `<i class="dot${ageDot()}"></i>Updated ${ago(S.generated)}` : S.loading ? 'Loading…' : '');
   fr.className = 'fresh' + (stale ? ' stale' : '');
-  fr.title = S.generated ? 'Data snapshot from ' + ago(S.generated) + '. New data every 2 hours.' : '';
+  fr.title = S.generated ? 'Data snapshot ' + stamp(S.generated) + '. New data every 2 hours.' : '';
+  // relative data times and the console badge age with the page (this runs every minute)
+  const lv = $('#view .console .live');
+  if (lv && S.generated) { const t = document.createElement('template'); t.innerHTML = liveBadge(); const nb = t.content.firstElementChild; if (lv.className !== nb.className) lv.replaceWith(nb); }
+  $$('#view time.ago').forEach(t => { const w = ago(Date.parse(t.dateTime)); if (w && t.textContent !== w) t.textContent = w; });
   const tb = $('#themeBtn');
   const nextT = { system: 'light', light: 'dark', dark: 'system' }[P.theme];
   setHTML(tb, icon(P.theme === 'dark' ? 'moon' : P.theme === 'light' ? 'sun' : 'auto'));
