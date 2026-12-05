@@ -492,6 +492,9 @@ def _one_feed(f):
             summary_full = clean(getattr(e, "summary", "") or getattr(e, "description", ""))
             cves = sorted({c.upper() for c in CVE_RX.findall(title + " " + summary_full)})[:12]
             items.append({"t": title, "u": link, "s": name, "c": cat, "d": iso(t), "x": clean(summary_full, 260), "cv": cves})
+        if not items:  # a 200 with nothing usable: usually a bot-check HTML page, not a feed
+            head = raw[:400].lstrip().lower()
+            return name, [], "got a web page, not a feed (blocked?)" if head.startswith((b"<!doctype html", b"<html")) else f"no dated items ({len(parsed.entries)} entries)"
         return name, items, ""
     except Exception as e:
         return name, [], str(e)[:140]
