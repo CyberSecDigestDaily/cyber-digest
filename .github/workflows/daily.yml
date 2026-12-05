@@ -10,6 +10,10 @@ name: Update data
 # builds only once the published data is 110 minutes old: a dropped run costs 20 minutes, not 2 hours,
 # and builds stay at 13 a day at most. Gate runs take seconds and are free on a public repository.
 # Manual (workflow_dispatch) and external (repository_dispatch "refresh") runs always build.
+#
+# Primary trigger since 5 Dec 2026: the Cloudflare Worker in scheduler/ starts this workflow every
+# 2 hours (workflow_dispatch), because GitHub stopped firing this schedule altogether. The schedule
+# below stays as a fallback; the gate keeps it from doubling up on the Worker's runs.
 
 on:
   schedule:
