@@ -469,6 +469,16 @@ FEEDS = [
 FEED_MAX = 25
 
 
+def _loose_date(s):
+    for fmt in ("%b %d, %Y %H:%M:%S%z", "%B %d, %Y %H:%M:%S%z", "%b %d, %Y", "%B %d, %Y", "%Y-%m-%d %H:%M:%S%z", "%Y-%m-%d"):
+        try:
+            d = datetime.strptime(s.strip(), fmt)
+            return (d if d.tzinfo else d.replace(tzinfo=timezone.utc)).astimezone(timezone.utc)
+        except ValueError:
+            pass
+    return None
+
+
 def _one_feed(f):
     name, url, cat = f
     try:
@@ -481,6 +491,8 @@ def _one_feed(f):
                 if getattr(e, k, None):
                     t = datetime(*getattr(e, k)[:6], tzinfo=timezone.utc)
                     break
+            if not t:  # feedparser misses non-RFC 822 dates such as CrowdStrike's "Dec 04, 2026 00:00:00-0600"
+                t = _loose_date(getattr(e, "published", "") or getattr(e, "updated", ""))
             if not t or t > NOW + timedelta(hours=2):
                 t = t and NOW
             if not t:
