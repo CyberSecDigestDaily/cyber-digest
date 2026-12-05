@@ -8,13 +8,17 @@
 
 ## Architecture
 - Static site, no build step, no frameworks, no npm at runtime.
-- `intel.py` (GitHub Actions, `.github/workflows/daily.yml`) builds the dataset every 2 hours. GitHub drops or delays many scheduled runs (on 4 Dec 2026 the site sat on 5-hour-old data), so the schedule fires every 20 minutes (:09, :29, :49) and the `gate` job only lets `update` run once the last data commit is 110 minutes old. Manual and `repository_dispatch` runs skip the gate:
-  - `site/data/intel.json`: one row per vulnerability (KEV catalogue + NVD last 7 days + GitHub advisories) as compact arrays; field order in `FIELDS`
-  - `site/data/desc.json`: descriptions in the same row order, loaded after first paint
-  - `site/data/pt/index.json` + `site/data/pt/YYYY-MM.json`: Patch Tuesday from the MSRC CVRF API (only changed months are refetched)
-  - `site/feed.xml` (RSS), `site/sitemap.xml` (HTML pages only, with lastmod: the RSS feed is not a page), robots.txt sitemap line
-  - Every source is optional: a failure reuses the previous snapshot's values and is flagged in `sources`
-- `ci.yml` checks Python, JS and JSON on every push/PR.
+- `intel.py` (GitHub Actions, `.github/workflows/daily.yml`) builds the dataset every 2 hours.
+  - Trigger: the Cloudflare Worker `cyber-digest-scheduler` (`scheduler/worker.mjs`, cron `37 */2 * * *` UTC) starts the workflow with `workflow_dispatch`. GitHub stopped firing this repo's schedule on 4 Dec 2026 (zero scheduled runs while manual runs work).
+  - Fallback: the workflow's own schedule fires every 20 minutes (:09, :29, :49) and its `gate` job only lets `update` run once the last data commit is 110 minutes old, so it never doubles up on the Worker. Manual and `repository_dispatch` runs skip the gate.
+  - Outputs:
+    - `site/data/intel.json`: one row per vulnerability (KEV catalogue + NVD last 7 days + GitHub advisories) as compact arrays; field order in `FIELDS`
+    - `site/data/desc.json`: descriptions in the same row order, loaded after first paint
+    - `site/data/pt/index.json` + `site/data/pt/YYYY-MM.json`: Patch Tuesday from the MSRC CVRF API (only changed months are refetched)
+    - `site/feed.xml` (RSS), `site/sitemap.xml` (HTML pages only, with lastmod: the RSS feed is not a page), robots.txt sitemap line
+    - Every source is optional: a failure reuses the previous snapshot's values and is flagged in `sources`
+- `ci.yml` checks Python, JS (site and scheduler) and JSON on every push/PR.
+- `scheduler/` is not part of the site: Pages serves `site/` only. Deploy changes to the Worker with `npx wrangler deploy` in `scheduler/` or by pasting `worker.mjs` into the Cloudflare dashboard editor.
 
 ## Front end (site/)
 | File | Purpose |
@@ -46,6 +50,7 @@
 ## Secrets / variables (GitHub → Settings → Secrets and variables → Actions)
 - `NVD_API_KEY` (secret, recommended), `ABUSECH_AUTH_KEY` (secret, free at https://auth.abuse.ch/, enables ThreatFox/URLhaus/MalwareBazaar)
 - `SITE_URL` (optional variable; defaults to https://cybersecdigestdaily.com) — used in the RSS feed, sitemap and robots.txt
+- Cloudflare Worker secret `GH_TOKEN` on `cyber-digest-scheduler` (Settings → Variables and Secrets): fine-grained GitHub token, this repo only, Actions read and write. It expires; when it does, data stops updating and the freshness label turns amber after 3 hours. Replace the secret with a new token.
 
 ## DO NOT
 - Edit generated files by hand (`site/data/*`, `site/feed.xml`, `site/sitemap.xml`)
