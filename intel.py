@@ -469,6 +469,16 @@ FEEDS = [
 FEED_MAX = 25
 
 
+def _loose_date(s):
+    for fmt in ("%b %d, %Y %H:%M:%S%z", "%B %d, %Y %H:%M:%S%z", "%b %d, %Y", "%B %d, %Y", "%Y-%m-%d %H:%M:%S%z", "%Y-%m-%d"):
+        try:
+            d = datetime.strptime(s.strip(), fmt)
+            return (d if d.tzinfo else d.replace(tzinfo=timezone.utc)).astimezone(timezone.utc)
+        except ValueError:
+            pass
+    return None
+
+
 def _one_feed(f):
     name, url, cat = f
     try:
@@ -481,6 +491,8 @@ def _one_feed(f):
                 if getattr(e, k, None):
                     t = datetime(*getattr(e, k)[:6], tzinfo=timezone.utc)
                     break
+            if not t:  # feedparser misses non-RFC 822 dates such as CrowdStrike's "Dec 04, 2026 00:00:00-0600"
+                t = _loose_date(getattr(e, "published", "") or getattr(e, "updated", ""))
             if not t or t > NOW + timedelta(hours=2):
                 t = t and NOW
             if not t:
@@ -492,6 +504,9 @@ def _one_feed(f):
             summary_full = clean(getattr(e, "summary", "") or getattr(e, "description", ""))
             cves = sorted({c.upper() for c in CVE_RX.findall(title + " " + summary_full)})[:12]
             items.append({"t": title, "u": link, "s": name, "c": cat, "d": iso(t), "x": clean(summary_full, 260), "cv": cves})
+        if not items:  # a 200 with nothing usable: usually a bot-check HTML page, not a feed
+            head = raw[:400].lstrip().lower()
+            return name, [], "got a web page, not a feed (blocked?)" if head.startswith((b"<!doctype html", b"<html")) else f"no dated items ({len(parsed.entries)} entries)"
         return name, items, ""
     except Exception as e:
         return name, [], str(e)[:140]
