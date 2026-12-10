@@ -18,13 +18,35 @@
 
 /data/*
   Cache-Control: public, max-age=300, stale-while-revalidate=3600
+  X-Robots-Tag: noindex
 
 /sw.js
   Cache-Control: no-cache
+  X-Robots-Tag: noindex
 
 /feed.xml
   Content-Type: application/rss+xml; charset=utf-8
   Cache-Control: public, max-age=1800
+  X-Robots-Tag: noindex
 /.well-known/security.txt
   Content-Type: text/plain; charset=utf-8
   Cache-Control: public, max-age=86400
+  X-Robots-Tag: noindex
+
+# Search: only the homepage is a page. Data files, the feed, the manifest and the 404 page stay crawlable
+# (robots.txt allows them, so Google can still render the app) but are kept out of the index, which stops
+# them appearing as "Crawled - currently not indexed" in Search Console.
+/manifest.webmanifest
+  X-Robots-Tag: noindex
+/sitemap.xml
+  X-Robots-Tag: noindex
+/404.html
+  X-Robots-Tag: noindex
+/404
+  X-Robots-Tag: noindex
+
+# The pages.dev copies (production and branch previews) duplicate the custom domain: keep them out of search.
+https://:project.pages.dev/*
+  X-Robots-Tag: noindex
+https://:version.:project.pages.dev/*
+  X-Robots-Tag: noindex
