@@ -1522,7 +1522,12 @@ function tickerHTML() {
   if (!S.vulns.length) return S.error ? '' : frame('');
   const items = S.vulns.filter(v => v.kev).sort((a, b) => b.kaTs - a.kaTs || byScore(a, b)).slice(0, 10);
   if (!items.length) return '';
-  return frame(items.map(v => `<button type="button" class="tk" data-act="open" data-id="${esc(v.id)}" title="${esc(v.id + ': ' + v.title + '. Added to CISA KEV ' + fmtDate(v.kaTs, true))}"><span class="blab b-${v.band}">${band(v.score)[1]}</span><span class="tk-id">${esc(v.id)}</span><span class="tk-t">${esc(v.title)}</span></button>`).join(''));
+  const row = items.map(v => `<button type="button" class="tk" data-act="open" data-id="${esc(v.id)}" title="${esc(v.id + ': ' + v.title + '. Added to CISA KEV ' + fmtDate(v.kaTs, true))}"><span class="blab b-${v.band}">${band(v.score)[1]}</span><span class="tk-id">${esc(v.id)}</span><span class="tk-t">${esc(v.title)}</span></button>`).join('');
+  // Seamless marquee: the row twice, animated by -50%. The copy is hidden from screen readers and the tab order.
+  // Duration from an estimate of the row's width (12px mono ≈ 7.3px a character, 44px padding and ~70px badge per item) at ~38px a second.
+  const px = items.reduce((n, v) => n + 114 + 7.3 * (v.id.length + Math.min(v.title.length, 46)), 0);
+  const copy = row.replace(/<button type="button"/g, '<button type="button" tabindex="-1"');
+  return frame(`<div class="tk-r" style="--tk-d:${Math.round(px / 38)}s"><div class="tk-g">${row}</div><div class="tk-g" aria-hidden="true">${copy}</div></div>`);
 }
 function setHTML(el, h) { if (el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = h; } }
 // Same, for big blocks: keeps the last HTML on the element object rather than in a DOM attribute
